@@ -1,64 +1,75 @@
 # 镜序 JingXu
 
-把定稿交给 Agent，按分镜执行、分批审片、局部返修，再交付带字幕的视频。支持 Codex、Antigravity，也可以直接用 Python 运行。
+把定稿交给 Codex 或 Antigravity，先看一段，再决定哪一镜要改。镜序可以拆分 **1 至 30 分钟**的时间线，剪辑已有素材，导出带字幕的视频。也可以单独用 Python 运行。
 
-**[下载 1.1 正式版](https://github.com/zmbeacon/JingXu/releases/download/v1.1.0/JingXu-1.1.0.zip)　·　[试用 1.5 预览版](https://github.com/zmbeacon/JingXu/releases/download/v1.5.0-preview.1/JingXu-1.5.0-preview.1.zip)**　·　[安装指南](../jingxu/references/首次使用.md)　·　[版本对照](../CHANGELOG.md)
+**[下载 1.1 正式版](https://github.com/zmbeacon/JingXu/releases/download/v1.1.0/JingXu-1.1.0.zip)**　·　[首次安装](https://github.com/zmbeacon/JingXu/blob/v1.1.0/jingxu/references/首次使用.md)　·　[查看 1.5 预览版](https://github.com/zmbeacon/JingXu/releases/tag/v1.5.0-preview.1)　·　[全部版本](../CHANGELOG.md)
 
-![海边来信的五格分镜插图，按时长标出从零秒到一分钟的剪辑时间点](assets/jingxu.svg)
+![《海边来信》一分钟分镜示意，从走近观测站、推门、发现信封、读信到眺望灯塔](assets/jingxu.svg)
 
-*《海边来信》分镜示意 · 5 段 · 12 + 12 + 10 + 14 + 12 秒 · 24 帧/秒*
+*《海边来信》分镜示意图。五个镜头分别为 12、12、10、14、12 秒。实际演练显示静音计时卡。*
 
-> [!NOTE]
-> 当前分支为 **1.5.0-preview.1**，正式版为 **1.1.0**。离线演练可以直接试用。Colab、Google Drive 和 MiniMax H3 接入仅完成本地模拟，真实显卡、费用与模型画质仍待验证。
+> [!IMPORTANT]
+> **已验证的功能包括离线试片、已有素材剪辑、审片和返修。** Colab、Google Drive 和 MiniMax H3 接入只做过本地模拟。尚未验证真实模型画质、显存占用、运行速度或费用。发行包不含模型权重。
 
-## 第一次使用
+## 第一次试用
 
-准备 Python 3.10 或更高版本、FFmpeg 和 ffprobe。本地试用无需显卡、模型权重或 Google 登录。
+推荐从 **1.1.0 正式版**开始。需要 Python 3.10 或更新版本、FFmpeg 和 ffprobe。离线试用无需本地显卡，也不用登录 Google。
 
-1. 下载 [JingXu-1.5.0-preview.1.zip](https://github.com/zmbeacon/JingXu/releases/download/v1.5.0-preview.1/JingXu-1.5.0-preview.1.zip)，完整解压到新目录。想先试正式版，可以选 [1.1.0](https://github.com/zmbeacon/JingXu/releases/tag/v1.1.0)。
-2. Windows 双击 **Start-Offline.cmd**。macOS 或 Linux 在解压目录运行 `python3 -B demo.py`。
-3. 打开 `offline-example/index.html` 逐镜审片，或播放 `offline-example/film.mp4`。演练使用五段计时卡和七句字幕。
+1. **解压**　下载 [JingXu-1.1.0.zip](https://github.com/zmbeacon/JingXu/releases/download/v1.1.0/JingXu-1.1.0.zip)，完整解压到一个新文件夹。
+2. **运行**　Windows 双击 `Start-Offline.cmd`。macOS 或 Linux 在解压目录运行 `python3 -B demo.py`。
+3. **审片**　等窗口提示测试片已完成，再按最后显示的路径打开 `index.html`。选第三镜，标为“需要重拍”，写下意见，再点“导出审片意见”。
 
-演练生成的是标有 **OFFLINE** 的静音计时卡，供检查节奏和时长。已有素材可以直接交给 Agent 剪辑。
+![1.1 正式版的真实离线审片页。时间线停在第 24 秒，前两镜已通过，第三镜标为需要重拍。](assets/review-v1.1.png)
 
-## 给 Agent 的第一条指令
+*1.1 正式版的离线审片页。前两镜通过后，在第 24 秒标记第三镜需要重拍。导出意见后，由 Agent 先列出受影响的镜头，等你确认再返修。*
 
-> 请读取解压目录里的 `jingxu/SKILL.md`，先检查本机环境。用运动接续示例先演练两段，把计划页和 24 秒审片页给我。等我确认后再完成其余三段。全程离线，不登录、不上传、不启动 Colab。
+<details>
+<summary><strong>找不到审片页，或想校验下载的文件？</strong></summary>
 
-也可以安装到你选定的工作区。先核对文件，再把第二行的占位路径换成实际项目目录。已有同名技能时不会直接覆盖。
+- **1.1 正式版**的网页放在 `offline-example/.jingxu/letter/demo/screenings/` 下的版本子目录。可按窗口给出的完整路径直接打开。只想看视频时，打开同目录的 `review.mp4`。
+- **1.5 预览版**提供更短的入口。双击 `offline-example/index.html`，或播放 `offline-example/film.mp4`。
+- 在 [1.1 发布页](https://github.com/zmbeacon/JingXu/releases/tag/v1.1.0)找到 ZIP 的 SHA-256。Windows 可在下载目录用 PowerShell 运行下方命令。核对 64 位摘要后再解压。
+
+```powershell
+Get-FileHash .\JingXu-1.1.0.zip -Algorithm SHA256
+```
+
+</details>
+
+## 交给 Agent 操作
+
+让 Agent 打开已解压的文件夹，然后发送这段话。
+
+> 请读取 `jingxu/SKILL.md`，先检查本地环境。在新目录用《海边来信》做前两镜，把 24 秒审片页给我。等我确认后再继续。全程离线，不登录、不上传、不启动 Colab。
+
+有自己的分镜时，让 Agent 依据[制作单格式](https://github.com/zmbeacon/JingXu/blob/v1.1.0/jingxu/references/制作单.md)填写镜头动作、时长和素材位置。长场景优先拆成 **10 至 15 秒**的片段，切点按 24 帧/秒计算。接续镜头重拍前，可以先看哪些后续片段也会受影响。
+
+<details>
+<summary><strong>在自己的项目中安装技能</strong></summary>
+
+试用时可以直接读取 `jingxu/SKILL.md`。需要反复使用时，在发行包内运行下面的命令。第一行只校验文件，第二行将技能安装到所选项目的 `.agents/skills/jingxu`。先把占位内容替换成已存在的项目目录。
 
 ```shell
 python -B install.py
-python -B install.py --workspace "<已有的视频项目目录>"
+python -B install.py --workspace "<项目目录>"
 ```
 
-## 1.5 预览版 · 运动接续、声音后期与逐帧检查
+如果系统使用 `python3`，请相应替换。已有不同版本时不会自动覆盖。[审片与返修](https://github.com/zmbeacon/JingXu/blob/v1.1.0/jingxu/references/审片与返修.md)介绍了暂停、恢复和另存改稿的操作。
 
-| 你要做什么 | 镜序怎样执行 |
-| --- | --- |
-| **运动接续** | 可选 5、22 或 39 个保留帧和对应原声作为下一段参考。剪辑时按帧裁去重复区。 |
-| **长片规划** | 按已有动作说明逐段组织任务，网页可预览分批与用量。空间不足时可先取中间帧。 |
-| **声音与字幕** | 支持已有旁白、环境声、独立切点的声音柔化和同一镜头里的多句定时字幕。 |
-| **检查与交付** | 并排回放修改前后画面，标出黑场、长静音、画面跳变和音量突变，生成带清单的审片目录。 |
+</details>
 
-### 做一部 1 至 30 分钟的片子
+## 选择版本
 
-先保留用户指定的场景边界。长场景优先拆成 10 至 15 秒的片段，按整数帧分配时长。若某个场景无法均分、需要更短节奏或接续要留重叠帧，实际段长会调整。
+| 版本 | 适合的工作 | 离线验收 |
+| --- | --- | --- |
+| **[1.1.0 正式版](https://github.com/zmbeacon/JingXu/releases/tag/v1.1.0)** | 先审前两镜，导出重拍意见，保留旧稿并复用已完成片段 | [52 项测试](../reports/1.1.0.md) |
+| [1.5 预览版](https://github.com/zmbeacon/JingXu/releases/tag/v1.5.0-preview.1) | 运动接续、声音后期、多句字幕、分批计划与逐帧检查 | [130 项测试](../reports/1.5.0-preview.1.md) |
+| [1.0.0 首发版](https://github.com/zmbeacon/JingXu/releases/tag/v1.0.0) | 基础分段、断点续做、已有视频拼接与外挂字幕 | [31 项测试](../reports/1.0.0.md) |
 
-| 示例 | 适合试什么 |
-| --- | --- |
-| [海边来信](../jingxu/assets/letter.json) | 一分钟、五种动作，查看独立切镜与末帧接力 |
-| [潮线](../jingxu/assets/motion.json) | 一分钟、三处运动接续，查看分段动作与七句字幕 |
-| [沿岸一日](../jingxu/assets/coast30.json) | 30 分钟、50 场、150 段，查看分批和用量假设 |
+当前 `main` 对应 **1.5.0-preview.1** 的程序。可从[预览版使用指南](../README.md)开始，试试[一分钟运动接续](../jingxu/assets/motion.json)或[半小时、150 段的分批示例](../jingxu/assets/coast30.json)。各版的设计计划、变更和验收结果汇总在[版本记录](../CHANGELOG.md)。
 
-## 离线验证
+## 分享前先检查
 
-该版通过 **130 项**离线测试。半小时音画校准逐个核对了 43,200 帧和两个声道的 86,400 个声音标记。另用 22 批离线演练验证断点续做，修改一段后复用了其余 149 段。
+请把制作工程、素材和账号配置放到仓库之外。反馈问题时优先使用自带样例，别附完整运行日志、私人云盘链接或包含个人信息的截图。启用真实云端任务前，请先核对模型许可、运行区域、素材授权、云盘权限和预算。
 
-[设计计划](../design/1.5.0-preview.1.md)　·　[验收记录](../reports/1.5.0-preview.1.md)　·　[本版安装说明](../README.md)　·　[隐私与数据](../PRIVACY.md)
-
-## 使用边界
-
-真实生成前请核对素材权利、H3 许可、部署区域、Drive 挂载权限和单批预算。Windows 本机可直接做离线操作，WSL2 云端控制尚未真机验收。计费估算无法保证平台最终扣费上限。
-
-[制作单](../jingxu/references/制作单.md)　·　[审片与返修](../jingxu/references/审片与返修.md)　·　[分批与用量](../jingxu/references/分批与用量.md)　·　[声音与交付](../jingxu/references/声音与交付.md)　·　[故障处理](../jingxu/references/故障处理.md)　·　[云端执行](../jingxu/references/云端执行.md)　·　[来源与许可](../NOTICE.md)
+[数据与隐私](../PRIVACY.md)　·　[云端准备](../jingxu/references/云端执行.md)　·　[来源与许可](../NOTICE.md)　·　[离线复测](../tools/README.md)

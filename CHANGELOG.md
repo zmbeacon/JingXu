@@ -1,6 +1,14 @@
 # 镜序 · 版本记录
 
-每个版本都有单独的程序、设计计划和离线验收记录。选择一个完整发行包即可使用。
+[下载推荐正式版 1.1.0](https://github.com/zmbeacon/JingXu/releases/download/v1.1.0/JingXu-1.1.0.zip)　·　[全部发布页](https://github.com/zmbeacon/JingXu/releases)　·　[数据与隐私](PRIVACY.md)
+
+每个版本都有独立 ZIP、校验文件、设计计划和验收记录。任选一个 ZIP 完整解压即可，不用先安装旧版。三个版本均只完成离线验收。
+
+| 版本 | 首次运行后从哪里看样片 |
+| --- | --- |
+| **1.1.0 正式版** | 按窗口最后提示的路径打开 `index.html`，或播放旁边的 `review.mp4` |
+| 1.5.0-preview.1 | 打开 `offline-example/index.html` 或 `offline-example/film.mp4` |
+| 1.0.0 首发版 | 按窗口最后提示的路径打开 MP4，按需加载 SRT 字幕 |
 
 ## [v1.5.0-preview.1](https://github.com/zmbeacon/JingXu/releases/tag/v1.5.0-preview.1) · 运动接续、声音后期与逐帧检查（预览版）
 
@@ -15,7 +23,7 @@
 
 ## [v1.1.0](https://github.com/zmbeacon/JingXu/releases/tag/v1.1.0) · 阶段审片与单镜返修
 
-- **提前审片**　前两段完成后就能打开 24 秒预览，按镜头跳转、标记重拍并导出意见。
+- **提前审片**　随附示例的前两段完成后就能打开 24 秒预览，按镜头跳转、标记重拍并导出意见。
 - **局部返修**　修改一个独立镜头时另存制作单，保留旧稿。需要接续上一镜的片段会列入影响范围。
 - **节省空间**　中间音轨改用 ALAC 无损压缩，已有长素材可以直接按时间点取片。
 - **分块回传**　为大文件增加分块核对，用量变化、失联与释放结果分开记录。
