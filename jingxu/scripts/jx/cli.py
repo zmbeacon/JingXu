@@ -11,8 +11,9 @@ from pathlib import Path
 
 from . import FPS, VERSION, cloud, media
 from .files import Error, integer, read, require, safe_id, under, write
-from .plan import estimate, get_plan, project_dir
-from .production import Cards, Clips, latest, produce
+from .plan import cautions, estimate, get_plan, project_dir
+from .production import Cards, Clips, latest, produce, request_pause
+from .revisions import propose
 
 SKILL = Path(__file__).resolve().parents[2]
 
@@ -54,9 +55,17 @@ def parser():
     check.add_argument("--save", action="store_true", help="另存完整剪辑计划")
     demo = sub.add_parser("demo", help="离线合成带测试标识的计时样片")
     edit = sub.add_parser("edit", help="按单剪辑自己已有的素材，不调用模型")
-    edit.add_argument("--clips", type=Path, required=True, help="以片段编号命名的素材目录")
+    edit.add_argument("--clips", type=Path, help="以片段编号命名的素材目录。指定 source 时可省略")
     status = sub.add_parser("status", help="查看本地留存的执行回执")
     status.add_argument("--kind", choices=["demo","import","cloud"], default="demo")
+    pause = sub.add_parser("pause", help="请求正在运行的项目在当前片段后暂停")
+    pause.add_argument("--kind", choices=["demo","import","cloud"], default="demo")
+    revise = sub.add_parser("revise", help="预览单镜重拍和后续影响，另存新的制作单")
+    revise.add_argument("--shot", action="append", default=[], help="完整片段编号，可重复")
+    revise.add_argument("--review", type=Path, help="读取审片页导出的决定")
+    revise.add_argument("--prompt", help="只修改这一段的画面描述")
+    revise.add_argument("--seed", type=int, help="指定新种子，缺省递增")
+    revise.add_argument("--write", action="store_true", help="另存制作单，仍不启动生成")
     verify = sub.add_parser("verify", help="离线解码并校验本地交付文件")
     verify.add_argument("video", type=Path)
     verify.add_argument("--frames", required=True, type=int)
@@ -67,8 +76,10 @@ def parser():
     run.add_argument("--max-cu", type=float, help="本次 CU 预算，按当前费率留余量")
     run.add_argument("--minutes", type=int, default=90)
     run.add_argument("--cache-models", action="store_true", help="将模型另存至 Drive，增加同步时间")
-    run.add_argument("--fetch", action="store_true", help="尝试取回小于 32 MiB 的成片")
-    for sp in [check, demo, edit, status, run]:
+    run.add_argument("--fetch", action="store_true", help="优先取回成片，在本机额度内分块下载")
+    run.add_argument("--local-mib",type=int,default=32,help="本次回传文件大小预算，默认 32 MiB")
+    run.add_argument("--no-review",action="store_true",help="不取回轻量审片目录，仅保存回执")
+    for sp in [check, demo, edit, status, run, pause, revise]:
         sp.add_argument("manifest", type=Path, help="已确认的 JSON 制作单")
     for sp in [demo, edit, run]:
         sp.add_argument("--limit", type=int, help="本批最多新做几段，重复原命令即可继续")
@@ -88,16 +99,31 @@ def dispatch(args):
         return {"created": str(doc), "message":"一分钟示例已创建。替换为已确认的内容后先运行 plan。"}
     if args.cmd == "verify":
         return media.verify(args.video, integer(args.frames, 1, 1800*FPS, "frames"), decode=True)
-    if args.cmd == "status":
+    if args.cmd == "revise":
+        return propose(args.manifest,shots=args.shot,review=args.review,
+                       seed=args.seed,prompt=args.prompt,write_changes=args.write)
+    if args.cmd in ("status","pause"):
         val = read(args.manifest)
         require(isinstance(val, dict), "无效项目。")
         safe_id(val.get("project"))
-        return latest(under(project_dir(args.manifest, val), args.kind))
+        base=project_dir(args.manifest,val)
+        try:
+            revision=get_plan(args.manifest)["revision"]
+        except Error:
+            if args.cmd=="status" and args.kind=="cloud":
+                other=latest(under(base,"cloud"))
+                return {"status":"unmatched","job":other.get("job"),"released":other.get("released"),
+                        "message":"当前素材或制作单已改变，无法比对版本。仅列项目最近会话，供核对停机。"}
+            raise
+        if args.cmd == "pause":
+            return request_pause(base,args.kind,revision)
+        return latest(under(base, args.kind),revision)
     plan = get_plan(args.manifest)
     base = project_dir(args.manifest, plan)
     if args.cmd == "plan":
         summary = {k:plan[k] for k in ("title","project","revision","aspect","canvas","frames","fps","seconds")}
         summary["count"] = len(plan["shots"])
+        summary["warnings"] = cautions(plan)
         summary["estimate"] = estimate(plan, args.rate, args.per_ten, args.attempts, args.setup_min)
         if not args.short:
             summary["shots"] = [{k:s[k] for k in ("id","start","mode","parent","frames","raw_frames","trim_in","trim_out")}
@@ -112,8 +138,9 @@ def dispatch(args):
     if args.cmd == "cloud":
         return cloud.run(args.manifest, plan, execute=args.execute, allow_drive=args.allow_drive,
                          accept_h3=args.accept_h3, max_cu=args.max_cu, minutes=args.minutes, limit=args.limit,
-                         cache=args.cache_models, fetch=args.fetch)
-    provider = Cards(plan) if args.cmd == "demo" else Clips(plan, args.clips)
+                         cache=args.cache_models, fetch=args.fetch,
+                         review_copy=not args.no_review, local_mib=args.local_mib)
+    provider = Cards(plan) if args.cmd == "demo" else Clips(plan, args.clips, base=args.manifest.resolve().parent)
     return produce(plan, base, provider, limit=args.limit,
                    notify=lambda data: print(f"{data['status']} {data.get('current','')} "
                                              f"{data['new'] + data['reused']}/{data['total']}",

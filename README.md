@@ -1,4 +1,4 @@
-# 镜序 JingXu 1.0.0
+# 镜序 JingXu 1.1.0
 
 把已定稿的内容交给 Agent，在本地检查节奏，或在获得授权后用自己的云端机器生成。镜序不负责替你写剧本。这个发行包已经做过离线验证，未连接真实 Colab。没有附带模型、账号或访问密钥。
 
@@ -6,7 +6,13 @@
 
 1. 将整个压缩包解压到独立目录。请勿在压缩包里直接运行。
 2. Windows 双击 **Start-Offline.cmd**。已有 Python 3.10+、FFmpeg 和 ffprobe 即可运行。macOS / Linux 可以用 `python3 demo.py`。
-3. 完成后按最后提示的路径打开 MP4。你会看到标着 OFFLINE 的 5 张动态计时卡，合计 60 秒。它们用于试时长和剪接。SRT 在旁边，播放器中可加载。这个入口锁定离线模式，绝不申请显卡。
+3. 完成后按最后提示的路径打开 index.html。你会看到标着 OFFLINE 的 5 张动态计时卡，合计 60 秒。点缩略图选镜头，写备注并导出意见。网页内自动显示字幕，review.mp4 也能单独播放。这个入口锁定离线模式，绝不申请显卡。
+
+## 这一版解决了什么
+
+- 中途暂停也有连贯预览。分镜时间线、逐帧观看、字幕、意见和重拍都在本地审片页。文件不经第三方服务器，意见可保存为 JSON，也可以直接复制。
+- 回到 Agent 后，可以先预览重拍范围，再另存制作单。与之前的版本并存。支持继续 1.0 项目、外部已拍素材按时间取片，以及新版长场景的定期重新定锚。
+- 使用无损中间音频压缩，旧镜头只在混剪时适配。云端控制增加进度回看、额度复核和受限分块传输。本次仍只做离线验证。
 
 ## 让 Codex 或 Antigravity 接手
 
@@ -34,6 +40,7 @@ python -B install.py --workspace "D:\我的视频"
 - [首次安装与授权说明](jingxu/references/首次使用.md)
 - [示例和制作单](jingxu/references/制作单.md)
 - [云端运行条件与限制](jingxu/references/云端执行.md)
-- [本版设计计划](design/1.0.0.md) · [本版验收](reports/1.0.0.md) · [许可及来源](NOTICE.md)
+- [审片、暂停与返修](jingxu/references/审片与返修.md)
+- [本版设计计划](design/1.1.0.md) · [本版验收](reports/1.1.0.md) · [许可及来源](NOTICE.md)
 
 命令帮助为 `python -B jingxu/scripts/jingxu.py --help`。完整离线测试为 `python -B -m unittest discover -s tests -v`。测试使用临时目录，需要可用的 FFmpeg 和 ffprobe。

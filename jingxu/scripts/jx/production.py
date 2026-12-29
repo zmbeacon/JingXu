@@ -7,7 +7,7 @@ import tempfile
 import uuid
 from pathlib import Path
 
-from . import VERSION, media
+from . import VERSION, media, screening
 from .files import (Error, asset, atomic_bytes, exclusive, file_digest, fingerprint,
                     now, read, require, under, write)
 from .plan import FORMATS
@@ -34,14 +34,26 @@ class Clips:
     """Conform a directory of existing videos without contacting any service."""
     kind = "import"
 
-    def __init__(self, plan, clips):
+    def __init__(self, plan, clips=None, *, base=None):
         self.size = FORMATS[plan["aspect"]][plan["quality"]]
         self.items = {}
         self.checks = {}
-        root = Path(clips).resolve()
-        require(root.is_dir(), "缺少素材目录。", "missing_asset")
+        root = Path(clips).resolve() if clips else None
+        sources = {}
         for shot in plan["shots"]:
             sid = shot["id"]
+            if shot.get("source"):
+                require(base, "需从制作单所在目录读取素材。")
+                video = asset(base, shot["source"], "原始视频")
+                if video not in sources:
+                    sources[video] = media.probe(video, count=False)
+                end = shot["source_frame"] + shot["frames"]
+                require(sources[video]["seconds"] * plan["fps"] >= end-.5,
+                        f"{sid} 需要第 {end} 帧，超过原视频时长。", "short_video")
+                self.items[sid] = video
+                self.checks[sid] = shot["source_sha256"]
+                continue
+            require(root and root.is_dir(), f"{sid} 没有 source，请通过 --clips 提供片段目录。", "missing_asset")
             found = [sid + ext for ext in [".mp4", ".mov", ".mkv", ".webm"]
                      if under(root, sid + ext).is_file()]
             require(len(found) == 1, f"{sid} 需要一个同名片段（mp4、mov、mkv 或 webm）。", "missing_asset")
@@ -106,14 +118,43 @@ def shot_key(plan, shot, index, provider, previous):
     })[:24]
 
 
-def latest(root):
+def latest(root, revision=None):
     status = under(root, "latest.json")
-    if status.is_file():
-        return read(status)
-    return {"status": "empty", "message": "尚未运行。"}
+    current = read(status) if status.is_file() else {}
+    if current and (revision is None or revision==current.get("revision")):
+        return current
+    if revision:
+        for folder in ("states","edits"):
+            record=under(root,f"{folder}/{revision}.json")
+            if record.is_file():
+                value=read(record)
+                if value.get("revision")==revision:
+                    return value
+    message="该制作单版本没有执行记录。"
+    if current:
+        message+="同一项目有其他版本，请使用正确的制作单查看。"
+    return {"status":"empty","revision":revision,"message":message}
 
 
-def produce(plan, base, provider, *, limit=None, notify=None, scratch=None, before=None):
+def request_pause(base, kind, revision=None):
+    require(kind in ("demo","import","cloud"), "未知任务类型。")
+    root = under(base, kind)
+    state = latest(root)
+    require(not revision or revision==state.get("revision"),"当前活动任务与指定的制作单版本不符。","wrong_revision")
+    run_id = state.get("run") or state.get("job")
+    require(run_id and state.get("status") in ("running","rendering","recorded","uploading","allocating"),
+            "当前没有可暂停的运行批次。", "not_active")
+    write(under(root, "pause.json"),{"run":run_id, "requested":now()})
+    return {"status":"pause_requested", "run":run_id,
+            "message":"已请求在镜头边界暂停，收到暂停回执前请勿关闭控制端。"}
+
+
+def wants_pause(root, run_id):
+    marker=under(root,"pause.json")
+    return marker.exists() and read(marker).get("run")==run_id
+
+
+def produce(plan, base, provider, *, limit=None, notify=None, scratch=None, before=None, stopping=None):
     """Process serially. Output is authoritative only once bytes and receipt agree."""
     media.binaries()
     kind, size = provider.kind, provider.size
@@ -126,16 +167,24 @@ def produce(plan, base, provider, *, limit=None, notify=None, scratch=None, befo
         rev = plan["revision"]
         write(under(root, f"plans/{rev}.json"), plan)
         state = {"version": VERSION, "project": plan["project"], "revision": rev, "kind": kind,
+                 "size":list(size), "run":uuid.uuid4().hex,
                  "status": "running", "total": total, "new": 0, "reused": 0, "completed": [],
                  "started": now(), "frames": plan["frames"], "fps": plan["fps"]}
 
         def update(status):
             state.update(status=status, updated=now())
             write(under(root, "latest.json"), state)
+            if status in ("complete","failed","paused"):
+                write(under(root, f"states/{rev}.json"), state)
             event({k: state[k] for k in ("project", "revision", "kind", "status", "total",
                                           "new", "reused", "updated", "current") if k in state})
 
         files, history = [], []
+
+        def screen():
+            if files:
+                state["screening"] = screening.make(plan, state, root, files, history, scratch)
+
         try:
             update("running")
             for i, shot in enumerate(plan["shots"], start=1):
@@ -147,7 +196,9 @@ def produce(plan, base, provider, *, limit=None, notify=None, scratch=None, befo
                 if receipt:
                     state["reused"] += 1
                 else:
-                    if limit is not None and state["new"] >= limit:
+                    if ((limit is not None and state["new"] >= limit) or
+                        wants_pause(root, state["run"]) or (stopping and stopping())):
+                        screen()
                         update("paused")
                         return state
                     if before:
@@ -159,12 +210,13 @@ def produce(plan, base, provider, *, limit=None, notify=None, scratch=None, befo
                         ready = work / "edit.mov"
                         local = kind == "import"
                         stats = media.normalize(source, ready, shot["frames"], size,
-                                                0 if local else shot["trim_in"],
+                                                shot.get("source_frame", 0) if local else shot["trim_in"],
                                                 allow_silent=local, required_raw=None if local else shot["raw_frames"],
                                                 keep_end=not local and bool(shot["last"]))
                         record = publish(ready, folder, key)
                         receipt = {"key": key, "id": sid, "file": record, "media": stats,
-                                   "kind": kind, "seed": shot["seed"], "created": now()}
+                                   "kind": kind, "seed": shot["seed"], "created": now(),
+                                   "thumb":screening.thumbnail(ready,shot["frames"])}
                         write(under(folder, key + ".json"), receipt)
                     state["new"] += 1
                 files.append(under(folder, receipt["file"]["name"]))
@@ -181,7 +233,8 @@ def produce(plan, base, provider, *, limit=None, notify=None, scratch=None, befo
                     before(None)
                 with tempfile.TemporaryDirectory(dir=scratch, prefix="join-") as td:
                     temp = Path(td) / "delivery.mp4"
-                    stats = media.assemble(files, [s["frames"] for s in plan["shots"]], temp, size)
+                    stats = media.assemble(files, [s["frames"] for s in plan["shots"]], temp, size,
+                                           [r["media"]["audio"] for r in history])
                     record = publish(temp, folder, "OFFLINE-TEST" if kind == "demo" else "film")
                     master = {"key": key, "file": record, "media": stats,
                               "kind": kind, "created": now()}
@@ -192,6 +245,7 @@ def produce(plan, base, provider, *, limit=None, notify=None, scratch=None, befo
                 srt = under(folder, f"{rev}.srt")
                 atomic_bytes(srt, media.subtitles(plan["subtitles"]))
                 state["subtitles"] = str(srt)
+            screen()
             update("complete")
             write(under(root, f"edits/{rev}.json"), state)
             return state

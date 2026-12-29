@@ -93,11 +93,11 @@ def verify(path, frames, size=None, *, decode=False):
 
 
 def normalize(source, dest, frames, size, start=0, *, allow_silent=False, required_raw=None, keep_end=False):
-    """Each self-contained intermediate has exact picture duration and PCM audio.
+    """Each self-contained intermediate has exact picture duration and lossless audio.
 
-    PCM avoids encoder priming at the joins. Encode AAC once for the entire edit.
+    ALAC avoids encoder priming and compresses silence. Encode AAC once for the entire edit.
     """
-    src = probe(source)
+    src = probe(source, count=bool(required_raw))
     require(allow_silent or src["audio"], "生成结果没有音频轨道，拒绝假装成功。", "bad_audio")
     if required_raw:
         require(src["frames"] is not None and src["frames"] >= required_raw
@@ -107,6 +107,13 @@ def normalize(source, dest, frames, size, start=0, *, allow_silent=False, requir
                 f"素材 {Path(source).name} 不足 {(start+frames)/FPS:g} 秒。", "short_video")
     dest.parent.mkdir(parents=True, exist_ok=True)
     width, height = size
+    seek = []
+    if not required_raw and start >= FPS:
+        # Seek near the clip before decoding. Keep up to one second for exact grid alignment.
+        seconds = max(0, start // FPS - 1)
+        if seconds:
+            seek = ["-ss", str(seconds)]
+            start -= seconds * FPS
     # Fit keyframe pairs across the requested edit interval, keeping their actual endpoints.
     stop = required_raw if keep_end and required_raw else start + frames
     extra = stop - (start + frames)
@@ -120,13 +127,13 @@ def normalize(source, dest, frames, size, start=0, *, allow_silent=False, requir
            f"pad={width}:{height}:(ow-iw)/2:(oh-ih)/2:color=black,setsar=1,format=yuv420p")
     af += (f",aformat=sample_rates={RATE}:channel_layouts=stereo,apad=whole_len={frames*SAMPLES},"
            f"atrim=end_sample={frames*SAMPLES},asetpts=N/SR/TB")
-    cmd = ["-protocol_whitelist", PROTOCOLS, "-i", Path(source).resolve()]
+    cmd = ["-protocol_whitelist", PROTOCOLS, *seek, "-i", Path(source).resolve()]
     if not src["audio"]:
         cmd += ["-f", "lavfi", "-i", f"anullsrc=channel_layout=stereo:sample_rate={RATE}"]
     ffmpeg(*cmd, "-map", "0:v:0", "-map", "0:a:0" if src["audio"] else "1:a:0",
            "-map_metadata", "-1", "-vf", vf, "-af", af,
            "-c:v", "libx264", "-preset", "veryfast", "-threads", "3", "-crf", "17", "-bf", "0",
-           "-g", "48", "-video_track_timescale", "24000", "-c:a", "pcm_s16le", dest)
+           "-g", "48", "-video_track_timescale", "24000", "-c:a", "alac", "-sample_fmt", "s16p", dest)
     return verify(dest, frames, size)
 
 
@@ -136,18 +143,26 @@ def tail_frame(source, frames, dest):
     require(dest.exists() and dest.stat().st_size, "无法读取接续末帧。", "missing_tail")
 
 
-def assemble(files, lengths, out, size):
+def assemble(files, lengths, out, size, codecs=None):
     """The concat list contains only generated ASCII filenames under a private directory."""
     require(len(files) == len(lengths) > 0, "合成任务没有完整的片段。")
+    codecs = codecs or [probe(source, count=False)["audio"] for source in files]
+    require(len(codecs) == len(files) and set(codecs) <= {"pcm_s16le", "alac"}, "不支持的中间音频编码。")
     out.parent.mkdir(parents=True, exist_ok=True)
     edit_list = out.parent / "timeline.ffconcat"
     lines = ["ffconcat version 1.0"]
     for i, (source, frames) in enumerate(zip(files, lengths)):
         temp = out.parent / f"take{i:04d}.mov"
-        try:
-            os.link(source, temp)
-        except OSError:
-            shutil.copyfile(source, temp)
+        if len(set(codecs)) > 1 and codecs[i] != "alac":
+            # V1.0 used PCM. Adapt only the audio of those old files in local scratch.
+            ffmpeg("-protocol_whitelist", PROTOCOLS, "-i", Path(source).resolve(), "-map", "0:v:0",
+                   "-map", "0:a:0", "-c:v", "copy", "-video_track_timescale", "24000",
+                   "-c:a", "alac", "-sample_fmt", "s16p", temp)
+        else:
+            try:
+                os.link(source, temp)
+            except OSError:
+                shutil.copyfile(source, temp)
         lines += [f"file {temp.name}", f"duration {frames/FPS:.9f}"]
     atomic_bytes(edit_list, ("\n".join(lines)+"\n").encode("ascii"))
     # On Windows '#' in the absolute path would be interpreted as a URL fragment by concat.

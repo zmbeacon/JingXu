@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import json
+import os
 import re
 import shutil
 import socket
@@ -30,6 +31,7 @@ class PrivateAPI:
         self.opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
 
     def request(self, endpoint, body=None, timeout=20):
+        require(os.environ.get("JINGXU_OFFLINE")!="1", "当前离线锁已开启。", "offline")
         require(endpoint.startswith("/") and ".." not in endpoint, "无效的本机请求路径。")
         data = json.dumps(body).encode() if body is not None else None
         req = urllib.request.Request(self.url + endpoint, data=data, headers={"Content-Type": "application/json"})

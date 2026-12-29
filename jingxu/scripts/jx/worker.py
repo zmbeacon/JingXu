@@ -13,7 +13,7 @@ from pathlib import Path
 
 from . import VERSION
 from .comfy import Engine, H3
-from .files import (Error, atomic_bytes, file_digest, read, require, under, write)
+from .files import (Error, atomic_bytes, file_digest, read, require, under, write, now)
 from .graph import MODEL_REV, files_for
 from .plan import compile_plan
 from .production import produce
@@ -36,6 +36,7 @@ def unpack_job(archive, base):
             require(entry.file_size == ref["bytes"] <= 20*1024**2, "素材长度异常。")
             atomic_bytes(dest, bundle.read(entry))
         plan = compile_plan(data, base)
+        require(not plan.get("sources"), "云端不执行本地素材清单。")
         require(plan["files"] == files and plan["revision"] == cfg["revision"], "传输后的制作单或素材与本地不符。")
         require(cfg["version"] == VERSION, "制作工具版本不匹配。")
         return plan, cfg
@@ -49,14 +50,24 @@ def entry():
     content = Path("/content")
     require(archive == content / (job + ".pyz") and sys.platform.startswith("linux"),
             "运行环境或作业文件不符。")
+    return _execute(content, archive, job, int(os.environ.get("JINGXU_SECONDS", 0)))
+
+
+def _execute(content, archive, job, seconds):
+    """One isolated batch. The caller supplies the VM paths, never end-user strings."""
+    require(re.fullmatch(r"jx-[0-9a-f]{16}",job), "作业编号不合法。")
     receipt = content / f"{job}.json"
-    until = time.monotonic() + min(86400, max(0, int(os.environ.get("JINGXU_SECONDS", 0))))
+    live_path = content / f"{job}.progress.json"
+    stop_path = content / f"{job}.pause"
+    until = time.monotonic() + min(86400, max(0, seconds))
     report = {"job": job, "version": VERSION, "status": "preparing"}
 
     def announce(event):
+        write(live_path, {"job": job, "updated": now(), **event})
         print("JX_EVENT " + json.dumps(event, ensure_ascii=True), flush=True)
 
     try:
+        announce({"phase":"preflight"})
         drive = content / "drive" / "MyDrive"
         require(os.path.ismount(content / "drive") and drive.is_dir(),
                 "没有可验证的 Drive 挂载，禁止将临时盘当作永久存储。", "drive_offline")
@@ -76,9 +87,15 @@ def entry():
             write(receipt_check, report)
             require(read(receipt_check) == report, "无法确认 Drive 写入。", "drive_write")
             announce({"phase":"environment"})
+            require(not stop_path.exists(), "已取消云端准备。", "paused")
             checkout, python = setup(temp, until)
             cache = under(drive, f"JingXu/_models/{MODEL_REV}") if cfg["cache"] else None
-            prepare_weights(plan, checkout / "models", cache, until, announce)
+            def progress(event):
+                require(not stop_path.exists(), "已取消模型准备。", "paused")
+                announce(event)
+
+            prepare_weights(plan, checkout / "models", cache, until, progress)
+            require(not stop_path.exists(), "已取消生成。", "paused")
             announce({"phase":"starting_engine"})
 
             def before(shot):
@@ -87,7 +104,8 @@ def entry():
             with Engine(checkout, python, temp, until - 20) as engine:
                 provider = H3(plan, assets, engine)
                 state = produce(plan, base, provider, scratch=temp, notify=announce,
-                                limit=cfg["limit"], before=before)
+                                limit=cfg["limit"], before=before,
+                                stopping=stop_path.exists)
             report.update(state)
             report["drive_folder"] = str(base.relative_to(drive))
             if state["status"] == "complete":

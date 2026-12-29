@@ -39,6 +39,7 @@ def inspect_vm(plan, temp, until):
 
 def setup(temp, until):
     """Install only in the fresh job directory, never into the user's machine or Drive."""
+    require(os.environ.get("JINGXU_OFFLINE")!="1","当前离线锁已开启。","offline")
     temp = Path(temp)
     checkout = temp / "engine"
     venv = temp / "venv"
@@ -83,6 +84,7 @@ def checked_copy(source, dest, size, digest, until):
 
 
 def prepare_weights(plan, model_dir, cache, until, notify):
+    require(os.environ.get("JINGXU_OFFLINE")!="1","当前离线锁已开启。","offline")
     for key, (name, size, digest) in files_for(plan).items():
         notify({"phase":"model", "part":key, "bytes":size})
         dest = under(model_dir, name)

@@ -21,8 +21,9 @@ FORMATS = {
 }
 IMAGE_SUFFIXES = {".jpg", ".jpeg", ".png", ".webp"}
 ROOT_KEYS = {"schema", "project", "title", "aspect", "quality", "seconds", "seed",
-             "preferred_seconds", "scenes", "style"}
-SCENE_KEYS = {"id", "prompt", "seconds", "seed", "join", "first", "last", "refs", "subtitle"}
+             "preferred_seconds", "scenes", "style", "max_chain", "retakes"}
+SCENE_KEYS = {"id", "prompt", "seconds", "seed", "join", "first", "last", "refs", "subtitle",
+              "source", "source_in", "anchor"}
 
 
 def aligned(frames):
@@ -46,6 +47,13 @@ def frame_number(seconds, label, minimum=1):
     return nearest
 
 
+def source_in_frame(value):
+    seconds = number(value, 0, 86400, "source_in")
+    frame = round(seconds * FPS)
+    require(abs(frame - seconds * FPS) < .0001, "source_in 需按 24 帧每秒指定精确切点。")
+    return frame
+
+
 def image_ref(base, name, catalog):
     require(isinstance(name, str) and name == name.strip(), "图片路径必须是字符串且两端不留空格。")
     if name in catalog:
@@ -66,7 +74,12 @@ def image_ref(base, name, catalog):
 
 def compile_plan(data, base):
     known(data, ROOT_KEYS, "制作单")
-    require(integer(data.get("schema"), 1, 1, "schema") == 1, "仅支持格式 1。")
+    schema = integer(data.get("schema"), 1, 2, "schema")
+    chain = data.get("max_chain", 3 if schema == 2 else None)
+    if chain is not None:
+        integer(chain, 1, 150, "max_chain")
+    retakes = data.get("retakes", {})
+    require(isinstance(retakes, dict), "retakes 应为按分段编号索引的对象。")
     project = safe_id(data.get("project"), "项目编号")
     title = string(data.get("title", project), "标题", 150)
     aspect = data.get("aspect", "landscape")
@@ -79,7 +92,7 @@ def compile_plan(data, base):
     target = frame_number(data.get("seconds"), "目标时长")
     scenes = data.get("scenes")
     require(isinstance(scenes, list) and 1 <= len(scenes) <= 450, "请给出 1 至 450 个镜头场景。")
-    catalog, shots, subtitles, seen = {}, [], [], set()
+    catalog, shots, subtitles, seen, sources = {}, [], [], set(), {}
     cursor = 0
     for scene_index, sc in enumerate(scenes):
         known(sc, SCENE_KEYS, f"第 {scene_index+1} 个场景")
@@ -97,6 +110,21 @@ def compile_plan(data, base):
         require(not (refs and ("first" in sc or "last" in sc or join == "continue")),
                 f"{label} 的 refs 不与首尾帧、接续同时使用。")
         require(not (join == "continue" and "first" in sc), "接续自动取上段末帧，不另指定 first。")
+        has_source = "source" in sc
+        require(has_source or "source_in" not in sc, "没有 source 时不能指定 source_in。")
+        if has_source:
+            src = sc["source"]
+            require(isinstance(src, str) and src == src.strip(), "请指定本地视频的相对路径。")
+            p = asset(base, src, "剪辑素材")
+            require(p.suffix.lower() in {".mp4", ".mov", ".mkv", ".webm"}, "不支持这个本地视频格式。")
+            require(not (refs or any(k in sc for k in ("first","last","anchor"))),
+                    "本地已拍视频不能同时指定 H3 参考图片。")
+            if src not in sources:
+                sources[src] = {"bytes": p.stat().st_size, "sha256": file_digest(p)}
+            offset = source_in_frame(sc.get("source_in", 0))
+        if "anchor" in sc:
+            require(not refs, "refs 已提供参考，不再叠加 anchor。")
+            image_ref(base, sc["anchor"], catalog)
         for key in ("first", "last"):
             if key in sc:
                 image_ref(base, sc[key], catalog)
@@ -112,16 +140,20 @@ def compile_plan(data, base):
         base_seed = integer(sc.get("seed", (seed + int(fingerprint(label)[:8], 16)) % 2**32),
                             0, 2**32 - 1, f"{label} seed")
         parts = split_lengths(length, preferred)
+        scene_start = cursor
         for i, frames in enumerate(parts):
-            prev = (join == "continue" if i == 0 else not refs)
-            first = sc.get("first") if i == 0 else None
+            reset = bool(i > 0 and chain and i % chain == 0 and not refs and not has_source)
+            prev = (join == "continue" if i == 0 else not refs and not reset)
+            if has_source:
+                prev = False
+            first = sc.get("first") if i == 0 else (sc.get("anchor", sc.get("first")) if reset else None)
             last = sc.get("last") if i == len(parts)-1 else None
             name = f"{label}-{i+1:03d}"
             needed = [v for v in [first, last, *refs] if v]
-            mode = "reference" if refs else "keyframes" if first or last or prev else "text"
+            mode = "clip" if has_source else "reference" if refs else "keyframes" if first or last or prev else "text"
             # Keep the end target in the edited segment. The first frame is shared at a continuation.
             overlap = int(prev)
-            raw = aligned(frames + overlap)
+            raw = frames if has_source else aligned(frames + overlap)
             require(raw <= 362, "片段长度超过模型上限。")
             shot = {"id": name, "scene": label, "start": cursor, "frames": frames,
                     "raw_frames": raw, "trim_in": raw - frames if last and not (first or prev) else overlap,
@@ -130,20 +162,40 @@ def compile_plan(data, base):
                     "refs": refs, "prompt": "\n".join(x for x in (style, prompt) if x),
                     "seed": (base_seed + i) % 2**32,
                     "assets": {a: catalog[a]["sha256"] for a in needed}}
+            if reset:
+                shot["reset"] = True
+            if has_source:
+                shot.update(source=src, source_frame=offset+cursor-scene_start,
+                            source_sha256=sources[src]["sha256"])
+            if name in retakes:
+                ov = retakes[name]
+                known(ov, {"seed", "prompt"}, f"重拍 {name}")
+                require(ov and not has_source, "已有视频的切点请改 source 或 source_in。")
+                if "seed" in ov:
+                    shot["seed"] = integer(ov["seed"], 0, 2**32-1, f"{name} seed")
+                if "prompt" in ov:
+                    replacement = string(ov["prompt"], f"{name} 新镜头描述")
+                    tags = re.findall(r"<Picture\s+([0-9]+)>", replacement)
+                    require(all(1 <= int(t) <= len(refs) for t in tags), f"{name} 图片编号越界。")
+                    require(not re.search(r"<(?:Video|Audio)\s+\d+>", replacement), "本版参考素材仅支持图片。")
+                    shot["prompt"] = "\n".join(x for x in (style, replacement) if x)
             shots.append(shot)
             cursor += frames
     require(cursor == target,
             f"镜头合计 {cursor/FPS:g} 秒，目标 {target/FPS:g} 秒。请修正差额 {(target-cursor)/FPS:g} 秒。")
     require(len(shots) <= 450, "拆分后片段过多，请减少零碎片段。")
+    require(set(retakes).issubset({s["id"] for s in shots}), "重拍表引用了不存在的片段。请重新核对镜头编号。")
     for index, shot in enumerate(shots):
         if (index+1 < len(shots) and shots[index+1]["parent"] == shot["id"]
                 and not shot["first"] and shot["join"] == "cut"):
             shot["trim_in"] = shot["raw_frames"] - shot["frames"]
         shot["trim_out"] = shot["raw_frames"] - shot["trim_in"] - shot["frames"]
-    plan = {"schema": 1, "project": project, "title": title, "aspect": aspect, "quality": quality,
+    plan = {"schema": schema, "project": project, "title": title, "aspect": aspect, "quality": quality,
             "fps": FPS, "frames": target, "seconds": target / FPS,
             "canvas": list(SIZES[aspect][quality]), "files": catalog, "shots": shots,
             "subtitles": subtitles}
+    if sources:
+        plan["sources"] = sources
     plan["revision"] = fingerprint(plan)[:20]
     return plan
 
@@ -162,9 +214,23 @@ def estimate(plan, unit_rate=6.73, sec_per_10=370, attempts=1.0, setup_minutes=6
     sec_per_10 = number(sec_per_10, 1, 86400, "10 秒生成工时")
     attempts = number(attempts, 1, 50, "平均生成次数")
     setup_minutes = number(setup_minutes, 0, 1440, "准备时间")
-    raw_seconds = sum(s["raw_frames"] for s in plan["shots"]) / FPS
-    hours = (raw_seconds * sec_per_10 * attempts / 10 + setup_minutes * 60) / 3600
+    raw_seconds = sum(s["raw_frames"] for s in plan["shots"] if s["mode"] != "clip") / FPS
+    hours = (raw_seconds * sec_per_10 * attempts / 10 + setup_minutes * 60) / 3600 if raw_seconds else 0
     return {"raw_seconds": round(raw_seconds, 3), "estimated_hours": round(hours, 3),
             "estimated_cu": round(hours * unit_rate, 3), "unit_rate": unit_rate,
             "seconds_per_10s": sec_per_10, "attempts": attempts, "setup_minutes": setup_minutes,
             "basis": "情景估算，仅按生成秒数线性换算。默认参考低分辨率口播样本，不是实际扣费或画质承诺。"}
+
+
+def cautions(plan):
+    warnings = []
+    chain = 0
+    for shot in plan["shots"]:
+        chain = chain + 1 if shot["parent"] else 1
+        if chain == 4:
+            warnings.append(f"{shot['id']} 已连续第 4 段，请考虑切换视角或重新给出人物参考。")
+        if shot.get("reset") and not shot["first"]:
+            warnings.append(f"{shot['id']} 重置为原提示词，无首帧约束，建议补 anchor。")
+    if plan.get("sources"):
+        warnings.append("制作单包含本地视频，只走 edit 路径，不向模型服务上传这些文件。")
+    return warnings

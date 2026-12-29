@@ -19,12 +19,15 @@ from .files import (Error, asset, canonical, exclusive, file_digest, fingerprint
                     number, read, require, under, write)
 from .graph import COMFY_REV, MODEL_REV, files_for
 from .plan import compile_plan, project_dir
+from .delivery import deliver
+from .observer import Budget, Observer
+from .production import wants_pause
 
 MAX_BUNDLE = 32*1024**2
-MAX_FETCH = 32*1024**2
 
 
 def preview(plan):
+    require(not plan.get("sources"), "本地素材清单只用于 edit，不能提交到云端生成。")
     parts = files_for(plan)
     return {"mode": "offline", "contacted": False, "project": plan["project"],
             "revision": plan["revision"], "gpu": "A100", "high_memory": True,
@@ -47,9 +50,13 @@ def package(path, manifest, plan, name, limit, cache):
             "本版上传的全部图片请控制在 32 MiB 以内。", "bundle_size")
     with zipfile.ZipFile(path, "x", compression=zipfile.ZIP_DEFLATED) as z:
         z.writestr("__main__.py", "from jx.worker import entry\nraise SystemExit(entry())\n")
-        for src in sorted(Path(__file__).parent.glob("*.py")):
+        modules = ("__init__", "worker", "comfy", "files", "graph", "media", "plan", "production",
+                   "runtime", "screening", "slate")
+        for module in modules:
+            src = Path(__file__).with_name(module + ".py")
             require(not src.is_symlink(), "脚本目录不允许符号链接。")
             z.write(src, "jx/" + src.name)
+        z.write(Path(__file__).with_name("review_page.html"), "jx/review_page.html")
         z.writestr("input/project.json", canonical(spec))
         z.writestr("input/settings.json", canonical(settings))
         sent = set()
@@ -133,12 +140,14 @@ def _cleanup(client, name, created):
 
 
 def run(manifest, plan, *, execute, allow_drive, accept_h3, max_cu, minutes=90, limit=None,
-        cache=False, fetch=False, client=None):
+        cache=False, fetch=False, client=None, review_copy=True, local_mib=32):
+    require(not plan.get("sources"), "请用 edit 剪辑本地视频。此项目不能上传。")
     if not execute:
         return preview(plan)
     require(allow_drive and accept_h3, "真实运行需要明确同意 Drive 挂载并确认 H3 授权。", "approval_required")
     max_cu = number(max_cu, .1, 10000, "本次 CU 上限")
     minutes = integer(minutes, 3, 1440, "本次最长分钟数")
+    integer(local_mib, 1, 8192, "回传 MiB")
     if limit is not None:
         integer(limit, 1, 450, "新镜头上限")
     if client is None:
@@ -169,48 +178,28 @@ def run(manifest, plan, *, execute, allow_drive, accept_h3, max_cu, minutes=90, 
             client("new", "-s", name, "--gpu", "A100", "--high-mem", timeout=min(600, minutes*60))
             created = True
             running = usage(client("usage", timeout=45))
-            require(running["rate"] > 0 and running["active"] > 0, "实际扣费速率尚不可知。", "usage_unknown")
-            # Account-wide rate deliberately gives a conservative cap if other sessions exist.
-            until = begin + min(minutes*60, (max_cu*3600/running["rate"])*.95)
-
-            def left(reserve=0):
-                n = int(until - time.monotonic() - reserve)
-                require(n > 0, "剩余时间不足，释放本次显卡。", "budget")
-                return n
-
-            state.update(status="uploading", account=running)
+            meter = Budget(start, max_cu, minutes, begin)
+            state.update(status="uploading", account=running, meter=meter.sample(running))
             write(path, state)
-            client("drivemount", "-s", name, timeout=min(420, left(90)))
-            client("upload", "-s", name, archive, remote+".pyz", timeout=min(240, left(90)))
+            client("drivemount", "-s", name, timeout=min(420, meter.left(90)))
+            client("upload", "-s", name, archive, remote+".pyz", timeout=min(240, meter.left(90)))
+            if wants_pause(root,name):
+                state.update(status="paused", pause_reason="user")
+                return state
             snippet = tmp / "launch.py"
-            snippet.write_text(launcher(name, file_digest(archive), left(75)), encoding="utf-8")
+            snippet.write_text(launcher(name, file_digest(archive), meter.left(75)), encoding="utf-8")
             state.update(status="running")
             write(path, state)
-            client("exec", "-s", name, "-f", snippet, "--timeout", str(left(45)), timeout=left(35))
-            report_path = tmp / "receipt.json"
-            client("download", "-s", name, remote+".json", report_path, timeout=min(60, left(15)))
-            report = read(report_path)
+            observer=Observer(client,name,root,tmp,meter,state,usage)
+            report=observer.run(snippet)
             require(report.get("job") == name, "云端回执编号不匹配。", "bad_receipt")
             require(report.get("status") in ("complete", "paused"),
                     f"云端未完成。{report.get('error', report.get('reason', '未返回结果'))}", "worker_error")
             require(report["revision"] == plan["revision"], "云端回执版本不符。", "bad_receipt")
             state.update(status=report["status"], report=report)
             state["message"] = "成果保存在 Google Drive。" if report["status"] == "complete" else "已分批保存，可继续。"
-            if fetch and report["status"] == "complete":
-                remote_file = report["output"]
-                root_prefix = f"/content/drive/MyDrive/JingXu/{plan['project']}/h3/exports/"
-                require(remote_file.startswith(root_prefix) and
-                        re.fullmatch(r"film-[a-f0-9-]+\.mp4", remote_file[len(root_prefix):]),
-                        "成片路径异常。", "bad_receipt")
-                if report["output_bytes"] <= MAX_FETCH and until - time.monotonic() > 45:
-                    local = under(root, name + ".mp4")
-                    tmpfile = under(root, name + ".download")
-                    client("download", "-s", name, remote_file, tmpfile, timeout=min(120, left(15)))
-                    require(file_digest(tmpfile) == report["sha256"], "成片下载校验失败，云盘原件仍在。", "bad_delivery")
-                    tmpfile.replace(local)
-                    state["local"] = str(local)
-                else:
-                    state["message"] = "传输时间不足或超过单文件 32 MiB，已保存在 Drive，不强行下载。"
+            write(path,state)
+            deliver(client,tmp,root,meter,state,plan,fetch=fetch,preview=review_copy,local_mib=local_mib)
         except BaseException as exc:
             state.update(status="unconfirmed" if not state.get("report") else "delivery_issue",
                          reason=getattr(exc, "code", type(exc).__name__))
@@ -226,4 +215,5 @@ def run(manifest, plan, *, execute, allow_drive, accept_h3, max_cu, minutes=90, 
                 state["ended"] = now()
                 write(path, state)
                 write(under(root, name + ".json"), state)
+                write(under(root, "states/" + plan["revision"] + ".json"), state)
         return state

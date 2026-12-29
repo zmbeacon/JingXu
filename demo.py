@@ -35,6 +35,9 @@ def start():
     print("视频",state["output"])
     if state.get("subtitles"):
         print("外挂字幕",state["subtitles"])
+    if state.get("screening"):
+        print("双击此网页逐镜审片，字幕已自动匹配",state["screening"]["index"])
+        print("可直接播放的 MP4",state["screening"]["video"])
     return 0
 
 
