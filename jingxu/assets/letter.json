@@ -1,0 +1,44 @@
+{
+  "schema": 1,
+  "project": "letter",
+  "title": "海边来信 · 60 秒分镜示例",
+  "aspect": "landscape",
+  "quality": "draft",
+  "seed": 6023,
+  "seconds": 60,
+  "preferred_seconds": 12,
+  "style": "沿海气象观测站，傍晚的自然光，浅灰蓝色调。同一位成年信使，深蓝雨衣、旧帆布包。只保留动作声和环境声，无配乐。",
+  "scenes": [
+    {
+      "id": "door",
+      "seconds": 12,
+      "prompt": "全景转中景。信使沿防波堤走到观测站门口，抬手握住黄铜门把。",
+      "subtitle": "风停了，海面还没平静。"
+    },
+    {
+      "id": "enter",
+      "seconds": 12,
+      "join": "continue",
+      "prompt": "镜头跟着信使缓慢推开房门，走进观测室，视线落在一张木桌上。",
+      "subtitle": "观测站里没有人。"
+    },
+    {
+      "id": "letter",
+      "seconds": 10,
+      "prompt": "切近景。旧木桌上的米色信封被穿堂风吹动，蓝色邮戳旁有一粒沙。",
+      "subtitle": "桌上只有一封信。"
+    },
+    {
+      "id": "read",
+      "seconds": 14,
+      "prompt": "中景。信使从桌上拿起信，慢慢展开。镜头只拍背面和侧脸。",
+      "subtitle": "写信的人，三年前就出发了。"
+    },
+    {
+      "id": "sea",
+      "seconds": 12,
+      "prompt": "窗前的背影。焦点移向远处，灯塔的光扫过水面。",
+      "subtitle": "今夜，灯又亮了。"
+    }
+  ]
+}

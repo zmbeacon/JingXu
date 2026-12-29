@@ -1,0 +1,104 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 312" width="1200" height="312" role="img" aria-labelledby="title desc">
+  <title id="title">镜序 JingXu · 海边来信</title>
+  <desc id="desc">五个镜头从海边观测站推进到信纸和夜间灯塔，依次为 12、12、10、14 和 12 秒，全长一分钟。示意图由矢量图形绘制。</desc>
+  <defs>
+    <linearGradient id="base" x2="1" y2="1"><stop stop-color="#102f3e"/><stop offset="1" stop-color="#081d29"/></linearGradient>
+    <linearGradient id="day" x2="0" y2="1"><stop stop-color="#77a8b0"/><stop offset=".68" stop-color="#f3c68f"/><stop offset="1" stop-color="#f3a66a"/></linearGradient>
+    <linearGradient id="night" x2=".07" y2="1"><stop stop-color="#163753"/><stop offset=".68" stop-color="#536883"/><stop offset="1" stop-color="#dd9d82"/></linearGradient>
+    <linearGradient id="sea" x2=".12" y2="1"><stop stop-color="#387888"/><stop offset="1" stop-color="#194558"/></linearGradient>
+    <linearGradient id="wood" x2=".4" y2="1"><stop stop-color="#985c44"/><stop offset="1" stop-color="#613b38"/></linearGradient>
+    <linearGradient id="beam"><stop stop-color="#ffe8a8"/><stop offset="1" stop-color="#fcd596" stop-opacity=".06"/></linearGradient>
+    <clipPath id="a"><rect width="210" height="126" rx="7"/></clipPath>
+    <clipPath id="b"><rect width="174" height="126" rx="7"/></clipPath>
+    <clipPath id="c"><rect width="246" height="126" rx="7"/></clipPath>
+  </defs>
+  <rect width="1200" height="312" rx="22" fill="url(#base)"/>
+  <g font-family="Arial,Helvetica,sans-serif">
+    <g transform="translate(60 29)">
+      <rect width="42" height="42" rx="11" fill="#e7f3e9"/>
+      <path d="M12 15V28M30 18V25" stroke="#13535b" stroke-width="5" stroke-linecap="round"/>
+      <path d="M21 10V33" stroke="#cf723d" stroke-width="5" stroke-linecap="round"/>
+    </g>
+    <text x="118" y="63" font-weight="700" font-size="39" fill="#f9fbf4" letter-spacing="-1">JingXu</text>
+    <path d="M273 33V69" stroke="#44707c"/>
+    <text x="300" y="57" font-size="17" letter-spacing="4" font-weight="600" fill="#a6dcd1">SHOT TIMELINE</text>
+    <text x="1136" y="57" font-size="18" font-weight="600" text-anchor="end" fill="#f4ceb1" letter-spacing="1.5">05 SHOTS  /  60 SEC  /  24 FPS</text>
+  </g>
+  <g transform="translate(60 92)" clip-path="url(#a)">
+    <rect width="210" height="126" fill="url(#day)"/>
+    <circle cx="47" cy="53" r="20" fill="#fff0b9"/>
+    <path d="M0 60L18 51 49 68 67 73 97 57 119 69 175 57 210 60V88H0Z" fill="#758e92"/>
+    <path d="M0 72H210V126H0Z" fill="url(#sea)"/>
+    <path d="M31 76h34M22 80h26M37 85h28M19 91h33M42 97h20M7 104h29" stroke="#e0c996" stroke-width="2" opacity=".8"/>
+    <path d="M72 83L126 69 210 76V126H87L112 92Z" fill="#153846"/>
+    <path d="M83 85L152 75 180 84 113 126H53L130 88Z" fill="#bc9b79"/>
+    <path d="M106 43h77v39h-77Z" fill="#f4d6a1"/><path d="M153 43l16-17 20 17v40h-36Z" fill="#af7359"/>
+    <path d="M94 46l17-21h59l-18 21Z" fill="#254252"/><path d="M148 47l21-24 25 24h-6l-19-17-16 17Z" fill="#142f42"/>
+    <path d="M114 51h13v13h-13Zm21 0h13v13h-13Zm30 7h12v24h-12Z" fill="#21424d"/>
+    <path d="M119 25V5m-9 6h18m-10-5h3" stroke="#26454d" stroke-width="2"/>
+    <path d="M111 100v14m21-23v10m-21 3 21-12 19-7" fill="none" stroke="#132e3e" stroke-width="2"/>
+  </g>
+  <g transform="translate(276 92)" clip-path="url(#a)">
+    <rect width="210" height="126" fill="#214b58"/><path d="M0 0H56V104L0 126Z" fill="#102e3a"/>
+    <rect x="16" y="8" width="29" height="111" fill="#8c5746"/><rect x="20" y="12" width="22" height="99" fill="#523c39"/>
+    <circle cx="37" cy="70" r="3" fill="#fcc273"/><rect x="81" y="9" width="94" height="69" fill="#163641"/>
+    <rect x="86" y="14" width="84" height="59" fill="url(#day)"/><path d="M86 57L101 50 122 57 155 53 170 58V73H86Z" fill="#55818b"/>
+    <path d="M129 10v66M84 42h89" stroke="#265464" stroke-width="5"/>
+    <path d="M78 73h99v6H78Z" fill="#b88a68"/><path d="M85 79h85l40 47H35Z" fill="#ffd390" opacity=".16"/>
+    <path d="M40 117l53-32h117v41H40Z" fill="url(#wood)"/><path d="M40 117h170v9H40Z" fill="#4d3330"/>
+    <path d="M92 108l17-11h37l-16 11Z" fill="#f7e7bf"/><path d="M109 97l9 7 28-7" fill="none" stroke="#968269"/>
+    <path d="M182 82h13v14h-13Z" fill="#193441"/><path d="M188 83l-5-19m8 20 3-20" stroke="#e8b980" stroke-width="2"/>
+  </g>
+  <g transform="translate(492 92)" clip-path="url(#b)">
+    <rect width="174" height="126" fill="url(#wood)"/>
+    <path d="M-5 11L180 33M-5 66L180 87M4 115L149 129" stroke="#59332e" stroke-width="2"/>
+    <g transform="rotate(-13 86 63)">
+      <rect x="22" y="31" width="133" height="79" rx="3" fill="#402f30" opacity=".6"/>
+      <rect x="20" y="25" width="132" height="78" rx="3" fill="#f9e8c3"/>
+      <path d="M20 26L85 79 152 26M22 101l46-39m82 39-46-39" fill="none" stroke="#c39974" stroke-width="2"/>
+      <path d="M21 27L87 75 152 27" fill="#ffefd0"/>
+      <rect x="121" y="33" width="21" height="25" fill="#5e9495" stroke="#fff5db" stroke-width="3" stroke-dasharray="2 2"/>
+      <path d="M125 52l6-11 9 11Z" fill="#f6e5c3"/>
+      <g fill="none" stroke="#215c70" stroke-width="1.6" opacity=".9">
+        <circle cx="115" cy="58" r="13"/><circle cx="115" cy="58" r="9"/>
+        <path d="M96 54Q90 49 81 54T65 54M96 59Q90 54 81 59T65 59M96 64Q90 59 81 64T65 64"/>
+      </g>
+    </g>
+  </g>
+  <g transform="translate(672 92)" clip-path="url(#c)">
+    <rect width="246" height="126" fill="#25495b"/>
+    <path d="M0 3H246V63H0Z" fill="#55838b"/><path d="M0 61L45 44 94 58 187 36 246 51V78H0Z" fill="#2b6170"/>
+    <path d="M0 1H246M0 79h246M42 0v85m140-85v87" stroke="#153342" stroke-width="10"/>
+    <path d="M0 85H246V126H0Z" fill="url(#wood)"/>
+    <g transform="rotate(8 119 65)">
+      <path d="M37 28l79-7 72 8v80l-72-6-79 6Z" fill="#493537" opacity=".55"/>
+      <path d="M37 22l79-7v83l-79 6Z" fill="#fce8c0"/><path d="M116 15l73 8v81l-73-6Z" fill="#e6c598"/>
+      <path d="M53 39l25-3m-25 13 50-5m-50 15 43-4m-43 14 51-5m-51 14 31-3m45-41 44 5m-44 6 44 5m-44 5 34 4m-34 7 42 4" stroke="#786852" stroke-width="2.5" stroke-linecap="round"/>
+    </g>
+    <path d="M209 125l-21-51 4-28 22-14 34 22v72Z" fill="#0f2d3e"/>
+    <path d="M206 56l-9 7-3 12 8 4-9 12 14 8 14-29Z" fill="#b9785d"/>
+    <path d="M205 26l-14-7 43 1 20 26-9 38-24-9-9-23-18-6Z" fill="#142e3c"/>
+  </g>
+  <g transform="translate(924 92)" clip-path="url(#a)">
+    <rect width="210" height="126" fill="url(#night)"/>
+    <circle cx="45" cy="28" r="10" fill="#fee6ae"/><circle cx="49" cy="24" r="9" fill="#253e5a"/>
+    <path d="M20 40h2m48-18h2m38-9h2m45 10h2m27-14h2" stroke="#e9f6e8" stroke-width="2"/>
+    <path d="M0 68l15-2 21 5 25-11 30 5 42 15 77-18v38H0Z" fill="#354d6a"/>
+    <rect y="79" width="210" height="47" fill="#21495d"/>
+    <path d="M134 35L7 40l0 37 127-37Z" fill="url(#beam)" opacity=".8"/>
+    <path d="M128 86l6-45h12l5 46Z" fill="#fbddb0"/><path d="M132 54h15l2 9h-18Zm-2 17h19l1 8h-21Z" fill="#c46a53"/>
+    <path d="M129 32l11-9 11 9Zm-1 8h24v4h-24Z" fill="#0a293d"/>
+    <rect x="133" y="32" width="14" height="8" fill="#ffd182"/>
+    <path d="M84 95l17-9 21-2 20-5 12 6 24-3 32 10v12H88Z" fill="#102d3f"/>
+    <path d="M19 88h22m23 16h44m12-9h17m-84-8h23m33 28h40m16-7h28m-175 5h14" stroke="#72a1a9" stroke-width="2"/>
+  </g>
+  <g font-family="Consolas,monospace" font-size="18" fill="#c4e5e0">
+    <path d="M60 254H1134" stroke="#4f7681" stroke-width="2"/>
+    <path d="M60 239H270M276 239H486M492 239H666M672 239H918M924 239H1134" stroke="#66b8b0" stroke-width="7"/>
+    <path d="M492 239H666" stroke="#f7b171" stroke-width="7"/>
+    <path d="M60 252v11m216-11v11m216-11v11m180-11v11m252-11v11m210-11v11" stroke="#a3c8ce" stroke-width="2"/>
+    <text x="60" y="288">00:00</text><text x="276" y="288">00:12</text>
+    <text x="492" y="288" fill="#f7bd88">00:24</text><text x="672" y="288">00:34</text>
+    <text x="924" y="288">00:48</text><text x="1134" y="288" text-anchor="end">01:00</text>
+  </g>
+</svg>

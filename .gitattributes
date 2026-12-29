@@ -1,0 +1,5 @@
+# The release manifests hash exact bytes, including the CRLF files.
+* -text
+*.png binary
+*.jpg binary
+*.zip binary
