@@ -1,4 +1,4 @@
 interface:
   display_name: "镜序 · JingXu"
-  short_description: "把已确认的分镜做成可续拍的视频，管理云端生成和逐镜交付"
-  default_prompt: "请用 $jingxu 检查这份定稿，先给我看镜头计划和费用估算，暂不联网。"
+  short_description: "从已定稿的分镜开始，分批制作长片，逐镜检查接缝并交付成片"
+  default_prompt: "请用 $jingxu 执行我的定稿，先离线检查环境、镜头和分批用量，不要连接 Colab。"

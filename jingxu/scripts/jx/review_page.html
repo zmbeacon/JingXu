@@ -123,6 +123,10 @@ dialog::backdrop{background:#0009;backdrop-filter:blur(3px)}
 dialog h2{font-size:18px}.exportRow{display:flex;gap:10px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
 dialog p{margin:10px 0;color:#c0ced9}dialog textarea{background:var(--bg);border:1px solid #384958;color:#dbe9f4;border-radius:7px;padding:12px;width:100%;height:152px;resize:vertical}
 dialog .primary{border-radius:7px}#copyState{font-size:12px;color:var(--accent);margin:5px 0 16px}
+#centerStill{width:100%;height:100%;position:absolute;inset:0;object-fit:contain;display:block;background:#070b10}
+#staticLabel{position:absolute;top:13px;left:14px;color:#fee5ba;background:#1f1c16eb;border:1px solid #91754b;border-radius:6px;padding:4px 9px;z-index:3;font-size:12px}
+#staticNote{font-size:12px;color:#e2cbad;margin:1px 0 10px}
+.screen.frames{cursor:default}
 </style>
 </head>
 <body>
@@ -137,15 +141,17 @@ dialog .primary{border-radius:7px}#copyState{font-size:12px;color:var(--accent);
 <div><h1 id="project">镜头审阅</h1><div class="tags"><span class="tag" id="kind"></span><span id="length"></span><span class="dot"></span><span>24 fps</span><span class="dot"></span><span id="shape"></span><span class="dot"></span><span id="stage"></span></div></div>
 <div class="count"><div class="row"><span>审阅进度</span><span class="mono" id="ratio"></span></div><div class="track" role="img" aria-label="已通过和待重拍镜头比例"><div id="barPass"></div><div id="barAgain"></div></div></div>
 </section>
+<p id="timingNote" hidden style="margin:0 0 16px;padding:10px 15px;border-radius:9px;font-size:13px;color:#ffd7ab;background:#322820;border:1px solid #634e37">这里只演示片段编号、时长和字幕。改动作后请看镜头说明，计时卡画面可能保持不变。</p>
 <div class="workspace">
 <section aria-label="播放器" class="panel player" id="panel">
 <div class="screen" id="screen">
 <video id="video" playsinline preload="auto" aria-label="当前版本的已完成片段"></video>
+<img id="centerStill" alt="本段中间帧" hidden><div id="staticLabel" hidden>静帧初审 · 每段一张图</div>
 <div id="ccLayer"><span id="ccText"></span></div>
 <div id="missing" hidden>请解压整个审片文件夹再看视频，或 <label for="choose" class="locate">选择同目录的 review.mp4</label>。缩略图和审片标记仍可用。</div>
 </div>
 <div class="controls">
-<div class="scrub"><div id="progress"><div id="played"></div><div id="handle"></div></div><input aria-label="跳到指定帧" type="range" id="seek" min="0" value="0" step="1"></div>
+<div id="staticNote" hidden>仅供检查构图和主体。连续动作、声音与口型须另看影片。</div><div class="scrub" id="scrub"><div id="progress"><div id="played"></div><div id="handle"></div></div><input aria-label="跳到指定帧" type="range" id="seek" min="0" value="0" step="1"></div>
 <div class="toolbar">
 <button id="prev" aria-label="上一镜" title="上一镜"><svg viewBox="0 0 24 24"><path d="M5 5v14m14-14L8 12l11 7z"/></svg></button>
 <button id="play" aria-label="播放" title="播放 / 暂停"><svg id="playIcon" viewBox="0 0 24 24"><path d="M6 4v16l13-8z" fill="currentColor"/></svg><svg id="pauseIcon" hidden viewBox="0 0 24 24"><path d="M8 5v14M16 5v14" stroke-width="4"/></svg></button>
@@ -196,8 +202,9 @@ const data=JSON.parse(el('data').textContent), v=el('video'), N=data.readyCount;
 const pad=(n,d=2)=>String(n).padStart(d,'0');
 const time=(f,frame=true)=>pad(Math.floor(f/1440))+':'+pad(Math.floor(f/24)%60)+(frame?':'+pad(f%24):'');
 const verdictName={pass:'已通过',retake:'需重拍',pending:'待审'};
-const names={demo:'离线计时卡 · 静音',import:'本地剪辑',h3:'H3 审片副本'};
-const filename='jingxu-'+data.project+'-'+data.id+'.json', storeKey='jingxu-v1-'+data.id;
+const names={demo:'离线计时卡 · 静音',rehearsal:'接续演练 · 静音测试卡',import:'本地剪辑',h3:'H3 审片副本'};
+const isStatic=data.stillsOnly===true;
+const filename='jingxu-'+data.project+'-'+data.id+(isStatic?'-stills':'')+'.json', storeKey=(isStatic?'jingxu-stills-':'jingxu-v1-')+data.id;
 const items=data.shots.slice(0,N).map(s=>({id:s.id,key:s.key,verdict:'pending',note:''}));
 let at=-1,cc=true,raf=0,cache=true;
 let objectUrl, requestedFrame=null;
@@ -207,7 +214,15 @@ function useLocal(source){
  el('openVideo').download='review.mp4';el('missing').hidden=true;
 }
 const clip=el('inlineMovie').textContent.trim();
-if(clip){
+if(isStatic){
+ for(const id of ['video','play','mute','ccToggle','scrub','openVideo','ccLayer'])el(id).hidden=true;
+ for(const id of ['centerStill','staticLabel','staticNote'])el(id).hidden=false;
+ el('screen').classList.add('frames');
+ el('kbd').textContent='← → 上一段或下一段　[ ] 切换镜头';
+ el('msg').textContent='本次仅核对中间帧，导出的意见会标明静帧初审。';
+ el('approve').textContent='构图通过';
+ cc=false;
+}else if(clip){
  const binary=atob(clip), bytes=new Uint8Array(binary.length);
  for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
  useLocal(new Blob([bytes],{type:'video/mp4'}));
@@ -238,15 +253,15 @@ function save(){
 document.title=data.title+' · 镜序';
 el('version').textContent='审片 / '+data.version;
 el('project').textContent=data.title;
-el('kind').textContent=names[data.kind]||'审片';
-if(data.kind==='demo')el('kind').classList.add('demo');
+el('kind').textContent=isStatic?'静帧初审 · 无音视频':names[data.kind]||'审片';
+if(data.kind==='demo'||data.kind==='rehearsal'){el('kind').classList.add('demo');el('timingNote').hidden=false}
 el('length').textContent=time(data.frames,false)+' 目标时长';
 el('shape').textContent={landscape:'16:9 横屏',portrait:'9:16 竖屏',square:'1:1 方形'}[data.aspect];
 el('stage').textContent=N===data.shots.length?'所有片段已就绪':'阶段预览 · '+N+' / '+data.shots.length+' 段';
 el('screen').classList.toggle('vertical',data.aspect==='portrait');
 el('seek').max=data.readyFrames-1;
 el('totalTime').textContent=time(data.readyFrames);
-el('reelMeta').textContent=N+' / '+data.shots.length+' 可播放';
+el('reelMeta').textContent=N+' / '+data.shots.length+(isStatic?' 可看图':' 可播放');
 el('ccToggle').disabled=data.cues.length===0;
 el('saved').textContent=cache?'仅在本机暂存':'离开前请导出';
 const cells=[],stamps=[];
@@ -294,9 +309,10 @@ function highlight(i){
  cell.classList.add('active');cell.setAttribute('aria-current','true');
  const strip=el('strip'), b=cell.getBoundingClientRect(),row=strip.getBoundingClientRect();
  if(b.left<row.left||b.right>row.right)strip.scrollLeft+=b.left-row.left-10;
+ if(isStatic){el('centerStill').src='data:image/jpeg;base64,'+s.thumb;el('centerStill').alt=s.id+' 中间帧'}
  el('shotTitle').textContent=s.id;
  el('number').textContent='SHOT '+pad(i+1)+' / '+pad(data.shots.length);
- el('linkType').textContent=s.parent?'接续前镜':s.mode==='reference'?'多图参考':s.mode==='clip'?'已有素材':'独立镜头';
+ el('linkType').textContent=s.join==='motion'?'运动接续':s.parent?'末帧接力':s.mode==='reference'?'素材参考':s.mode==='clip'?'已有素材':'独立镜头';
  el('range').textContent=time(s.start)+' – '+time(s.start+s.frames);
  el('duration').textContent=Number((s.frames/24).toFixed(3))+' 秒';
  el('prompt').textContent=s.prompt;
@@ -305,7 +321,7 @@ function highlight(i){
  el('prev').disabled=i<=0;el('next').disabled=i+1>=N;
  counts();
 }
-function frameNow(){return Math.min(data.readyFrames-1,Math.max(0,Math.floor(v.currentTime*24+.001)||0))}
+function frameNow(){if(isStatic&&at>=0)return data.shots[at].start+Math.floor(data.shots[at].frames/2);return Math.min(data.readyFrames-1,Math.max(0,Math.floor(v.currentTime*24+.001)||0))}
 function paint(f=frameNow()){
  const shot=data.shots;
  let lo=0,hi=N-1;
@@ -314,6 +330,7 @@ function paint(f=frameNow()){
    if(shot[mid].start<=f)lo=mid;else hi=mid-1;
  }
  highlight(lo);
+ if(isStatic)f=frameNow();
  const pct=100*f/Math.max(1,data.readyFrames-1)+'%';
  el('seek').value=f;el('played').style.width=pct;el('handle').style.left=pct;
  el('clock').textContent=time(f);
@@ -322,6 +339,7 @@ function paint(f=frameNow()){
 }
 function seek(f){
  f=Math.max(0,Math.min(data.readyFrames-1,+f));
+ if(isStatic){paint(f);return}
  requestedFrame=f;
  try{v.currentTime=(f+.01)/24}catch(e){}
  paint(f);
@@ -334,6 +352,7 @@ function run(){
 }
 function playing(b){el('playIcon').toggleAttribute('hidden',b);el('pauseIcon').toggleAttribute('hidden',!b);el('play').setAttribute('aria-label',b?'暂停':'播放')}
 function toggle(){
+ if(isStatic)return;
  if(!v.paused)v.pause();
  else v.play().catch(()=>{el('msg').textContent='无法播放，请确认 review.mp4 与网页位于同一文件夹。'});
 }
@@ -344,7 +363,7 @@ v.addEventListener('seeked',()=>{
  if(requestedFrame!==null&&requestedFrame>3&&frameNow()===0&&!objectUrl)el('missing').hidden=false;
  requestedFrame=null;
 });
-v.addEventListener('loadedmetadata',()=>{el('missing').hidden=true;paint()});
+v.addEventListener('loadedmetadata',()=>{for(const track of Array.from(v.textTracks||[]))track.mode='disabled';el('missing').hidden=true;paint()});
 v.addEventListener('error',()=>{el('missing').hidden=false});
 if(v.error)el('missing').hidden=false;
 el('screen').onclick=toggle;el('play').onclick=toggle;
@@ -369,15 +388,16 @@ el('nextPending').onclick=()=>{
   const i=(at+step)%N;
   if(items[i].verdict==='pending'){select(i);return}
  }
- el('msg').textContent='当前可播放镜头已全部审阅，可以导出意见。';
+ el('msg').textContent='当前就绪镜头已全部审阅，可以导出意见。';
 };
 let reviewUrl='';
 el('export').onclick=()=>{
  v.pause();
  const payload={format:'jingxu.review/1',id:data.id,project:data.project,revision:data.revision,kind:data.kind,decisions:items};
+ if(isStatic)payload.scope='stills';
  const serialized=JSON.stringify(payload,null,2);
  const pass=items.filter(x=>x.verdict==='pass').length, redo=items.filter(x=>x.verdict==='retake').length;
- el('reviewTotals').textContent=pass+' 段通过，'+redo+' 段需重拍，'+(N-pass-redo)+' 段待审。';
+ el('reviewTotals').textContent=(isStatic?'仅静帧初审。':'')+pass+' 段通过，'+redo+' 段需重拍，'+(N-pass-redo)+' 段待审。';
  el('exportText').value=serialized;
  el('copyState').textContent='审片意见不会触发重拍或上传。';
  if(reviewUrl)URL.revokeObjectURL(reviewUrl);
@@ -394,7 +414,7 @@ document.addEventListener('keydown',e=>{
  if(el('exportBox').open||e.altKey||e.ctrlKey||e.metaKey||e.target.matches('textarea,input,[contenteditable]'))return;
  if(e.key===' '&&!e.target.matches('button,a')){e.preventDefault();toggle()}
  if(e.key==='['||e.key===']')select(at+(e.key==='['?-1:1));
- if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();v.pause();seek(frameNow()+(e.key==='ArrowLeft'?-1:1))}
+ if(e.key==='ArrowRight'||e.key==='ArrowLeft'){e.preventDefault();const delta=e.key==='ArrowLeft'?-1:1;if(isStatic){select(at+delta);return}v.pause();seek(frameNow()+delta)}
 });
 paint(0);
 </script>

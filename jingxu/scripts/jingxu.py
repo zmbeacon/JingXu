@@ -1,4 +1,5 @@
 """Portable entry point for Codex, Antigravity and a normal Python terminal."""
+
 import sys
 
 sys.dont_write_bytecode = True

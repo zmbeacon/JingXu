@@ -1,4 +1,5 @@
 """Offline-only test support. Neither GPU credentials nor a network are required."""
+
 import json
 import os
 import sys
@@ -15,16 +16,11 @@ EXAMPLE = SKILL / "assets" / "letter.json"
 sys.path.insert(0, str(CLI.parent))
 
 
-def no_internet(event, args):
-    if event in {"socket.connect", "socket.getaddrinfo", "socket.sendto", "urllib.Request"}:
-        raise AssertionError(f"Unexpected network in offline test: {event}")
-    if event == "subprocess.Popen" and Path(str(args[0])).stem.lower() in {
-        "colab", "curl", "wget", "git", "wsl", "gcloud", "pip", "pip3"
-    }:
-        raise AssertionError(f"Unexpected external tool: {args[0]}")
+sys.path.insert(0, str(RELEASE / "tools"))
+from offline_guard import offline_audit
 
-
-sys.addaudithook(no_internet)
+sys.path.pop(0)
+sys.addaudithook(offline_audit)
 
 
 class Workspace(unittest.TestCase):
@@ -32,7 +28,7 @@ class Workspace(unittest.TestCase):
         folder = tempfile.TemporaryDirectory(prefix="JX case 中文 # ")
         self.addCleanup(folder.cleanup)
         self.root = Path(folder.name)
-        self.doc = self.root/"project.json"
+        self.doc = self.root / "project.json"
         self.spec = json.loads(EXAMPLE.read_text(encoding="utf8"))
         self.small()
         self.save()
@@ -48,8 +44,12 @@ class Workspace(unittest.TestCase):
 
     def fake_png(self, rel="refs/灯塔.png"):
         import base64
-        p = self.root/rel
+
+        p = self.root / rel
         p.parent.mkdir(parents=True, exist_ok=True)
-        p.write_bytes(base64.b64decode(
-            "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="))
+        p.write_bytes(
+            base64.b64decode(
+                "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNk+A8AAQUBAScY42YAAAAASUVORK5CYII="
+            )
+        )
         return rel

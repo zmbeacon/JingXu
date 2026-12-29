@@ -1,0 +1,286 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; img-src data:; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
+<title>镜序 · 制作预检</title>
+<style>
+:root{color-scheme:light;--paper:#edf2f1;--card:#fff;--ink:#152830;--slate:#536a71;--line:#dce6e5;--teal:#076a62;--teal2:#64d8be;--dark:#102635;--orange:#a34821;--mono:"Cascadia Mono",Consolas,monospace}
+*{box-sizing:border-box}
+body{margin:0;background:var(--paper);color:var(--ink);font:14px/1.6 "Microsoft YaHei","PingFang SC",system-ui,sans-serif}
+main{max-width:1352px;margin:0 auto;padding:0 clamp(14px,3.8vw,52px)}
+button,input,select,textarea{font:inherit}
+button,select{cursor:pointer}button,input,select,textarea{color:inherit;background:white;border:1px solid #ccd9d8;border-radius:8px;padding:7px 12px;min-height:36px}
+button{font-weight:600;transition:background .16s,border-color .16s}button:hover:not(:disabled){background:#edf9f5;border-color:#a2c9be}
+button:disabled{opacity:.48;cursor:default}button:focus-visible,select:focus-visible,input:focus-visible,textarea:focus-visible,summary:focus-visible{outline:3px solid #46baa7;outline-offset:2px}
+button.main{background:var(--teal);color:white;border-color:var(--teal)}button.main:hover:not(:disabled){background:#075e57}
+[hidden]{display:none!important}
+h1,h2,h3,p{margin:0}h1,h2,h3{font-weight:600}h1{font-size:clamp(25px,2.6vw,36px);margin:7px 0 4px;line-height:1.38;overflow-wrap:anywhere}
+h2{font-size:20px}h3{font-size:15px}.flex,.bar,.logo,.row,.legend,.tools,footer{display:flex;align-items:center;gap:12px}
+.bar,footer{justify-content:space-between;flex-wrap:wrap}.muted{color:var(--slate)}.mono{font-family:var(--mono)}.small,.helper{font-size:12px;color:var(--slate)}
+header{height:70px;border-bottom:1px solid #d0dddb}
+.logo{font:700 19px/1.4 "Microsoft YaHei",sans-serif;gap:10px}.logo svg{width:33px;height:33px}.logo small{font:12px var(--mono);letter-spacing:1.8px}
+.thin{width:1px;height:18px;background:#c4d3d1}.security{display:flex;align-items:center;gap:8px;color:var(--teal);font-size:13px}
+.security:before{content:"";display:block;background:#098870;width:7px;height:7px;border-radius:5px}
+.intro{margin:25px 0 18px;gap:16px}.intro .right{text-align:right;max-width:460px}
+.intro .right span{display:block}
+.eyebrow{font:500 12px var(--mono);letter-spacing:2px;color:var(--teal)}
+.hero{background:var(--dark);border-radius:16px;color:#f4f8f9;box-shadow:0 5px 13px #2a484608;overflow:hidden}
+.totals{display:grid;grid-template-columns:repeat(4,1fr);padding:21px 3px 16px}
+.totals>section{padding:0 clamp(12px,2.3vw,32px);border-left:1px solid #2b4653}
+.totals>section:first-child{border:0}.totals label{font-size:12px;color:#adc1cc}
+.totals b{font:600 clamp(22px,2.3vw,32px)/1.5 var(--mono);display:block}
+.totals b.lead{color:#8ce3ce}.totals small{font-size:12px;color:#aac0cd}
+.hero-foot{border-top:1px solid #2c4553;padding:11px clamp(12px,2.3vw,32px);color:#c2d7dd;font-size:12px;line-height:1.8}
+.panel{background:var(--card);border-radius:15px;box-shadow:0 3px 12px #25353503;border:1px solid var(--line);margin-top:19px;padding:clamp(16px,2vw,26px);min-width:0}
+.legend{gap:17px;flex-wrap:wrap;font-size:12px;color:var(--slate)}.legend span{display:inline-flex;align-items:center;gap:6px}
+.legend i{width:10px;height:10px;border-radius:3px}
+.independent{background:#b4cdda}.continuation{background:#f6c78d}.movement{background:#78d8bc}.dependent{background:#e2a19c}
+#scroll{overflow-x:auto;overflow-y:hidden;margin-top:18px;padding:4px 2px 9px;scrollbar-width:thin;scrollbar-color:#adbfbe transparent}
+#rail{display:flex;align-items:stretch;gap:3px;height:62px}
+#rail button{padding:0 4px;min-width:29px;border-radius:6px;color:#14313a;border:2px solid transparent;flex-basis:0;display:grid;align-content:center;justify-items:center;line-height:1.45}
+#rail button:hover{border-color:var(--teal);filter:brightness(1.04)}
+#rail button.current{border:2px solid #102e3b;box-shadow:0 0 0 2px white,0 0 0 3px #135a60;background:#123b43;color:white}
+#rail span{font:600 14px var(--mono)}#rail small{font:12px var(--mono);opacity:.8}
+#rail.dense span{font-size:11px;writing-mode:vertical-rl}#rail.dense small{display:none}
+.navigator{margin-top:12px}.tools{gap:6px;flex-wrap:wrap}.tools select{font:14px var(--mono);min-width:160px;max-width:300px;background:white}
+.tools button{font-size:16px;line-height:1;padding:8px 11px}
+#cutTime{font:14px var(--mono);font-weight:600;letter-spacing:.6px}
+.shotbox{display:grid;grid-template-columns:1.7fr 1fr;background:#f3f7f6;border:1px solid #e0ebe9;margin-top:15px;border-radius:11px;overflow:hidden}
+.description,.details{padding:18px;min-width:0}.description{border-right:1px solid #d8e4e3}
+#prompt{white-space:pre-wrap;font-size:14px;line-height:1.9;max-height:190px;overflow:auto;overflow-wrap:anywhere;margin:10px 0 8px}
+#chain{color:var(--teal);font-size:13px;line-height:1.8;overflow-wrap:anywhere}
+.details{display:grid;align-content:center;gap:9px}.details .row{justify-content:space-between;gap:15px;align-items:start}
+.details .row span{font-size:13px;color:var(--slate);flex-shrink:0}.details b{text-align:right;font-size:13px;font-weight:600;overflow-wrap:anywhere}
+#notes{padding:15px 18px;border-radius:10px;background:#fff5e6;border:1px solid #f4ddbe;margin-top:16px;color:#894f22;font-size:13px}
+#notes summary{cursor:pointer;font-weight:600}#notes p{margin-top:7px}
+.cost{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.44fr);gap:24px;padding-top:18px}
+.fields{display:grid;grid-template-columns:1fr 1fr;align-content:start;gap:14px 12px}
+.fields label{display:grid;gap:5px;min-width:0;font-size:13px;color:#344d55}
+.fields input{font:16px var(--mono);width:100%;min-width:0;background:#f9fbfb;min-height:41px;padding:8px 10px}
+.fields input:invalid{border-color:#c46b3c}
+.fields input::placeholder{font-size:13px;color:#61747a}.full{grid-column:1/-1}
+.fields .helper{padding:2px 0}.helper{line-height:1.8}
+.results{min-width:0}
+.figures{display:grid;grid-template-columns:1.24fr 1fr .87fr;border-radius:12px;padding:17px 16px;gap:10px;background:#e6f5ef}
+.figures label{font-size:12px;color:#41665d;display:block}
+.figures b{display:block;color:#0a5c51;font:600 clamp(19px,2vw,27px)/1.7 var(--mono);overflow-wrap:anywhere}
+#note{margin:13px 0 11px;font-size:13px;line-height:1.8;color:#40575d;overflow-wrap:anywhere}#note.blocked{background:#fff0dc;border-radius:8px;color:#934424;padding:10px 13px}
+.table{max-height:228px;overflow:auto;border:1px solid var(--line);border-radius:9px;scrollbar-width:thin}
+table{border-collapse:collapse;width:100%;white-space:nowrap;font:13px var(--mono)}
+td,th{text-align:right;padding:10px 12px;border-top:1px solid #e3ebea}th{font-family:"Microsoft YaHei",sans-serif;font-size:12px;text-align:right;border:0;color:#4f656d;font-weight:500;position:sticky;top:0;background:#f4f8f7}
+td:nth-child(2),th:nth-child(2){text-align:left}
+tbody tr:hover{background:#f2f9f6}.actions{margin-top:15px;gap:10px;flex-wrap:wrap}
+#summaryText{width:100%;resize:vertical;font-size:13px;min-height:98px;margin-top:12px;line-height:1.8}
+#local{color:var(--teal);font-weight:600}#conditions{max-width:635px;font-size:12px;color:var(--slate)}
+footer{padding:23px 0 35px;color:#5b7074;font-size:12px;overflow-wrap:anywhere}
+@media(max-width:880px){.intro .right{text-align:left;max-width:100%}.cost{grid-template-columns:1fr;gap:19px}.shotbox{grid-template-columns:1.3fr 1fr}.totals b{font-size:21px}.fields{grid-template-columns:repeat(3,1fr)}}
+@media(max-width:650px){header{height:58px}.logo small,.thin,.logo .small{display:none}.logo{font-size:17px}.security{font-size:12px}.intro{margin:18px 0 14px;gap:7px}.intro .right{font-size:12px}.intro h1{font-size:23px}.totals{grid-template-columns:1fr 1fr;padding:12px 4px;row-gap:15px}.totals>section:nth-child(3){border-left:0}.totals small{font-size:11px}.shotbox{grid-template-columns:1fr}.description{border-right:0;border-bottom:1px solid var(--line)}.fields{grid-template-columns:1fr 1fr}.tools select{max-width:195px;min-width:126px}.panel{margin-top:13px}.figures{padding:13px 10px}.figures b{font-size:18px}.legend{gap:10px}#rail button{min-width:30px}#rail span{font-size:13px}.description,.details{padding:13px}.hero-foot{line-height:1.75}.row{gap:7px}.intro .right span{display:inline}.tools button{padding:8px 12px}}
+</style>
+</head>
+<body>
+<main>
+<header class="bar">
+<div class="logo"><svg viewBox="0 0 36 36" aria-hidden="true"><rect width="36" height="36" fill="#145952" rx="9"/><path d="M8 9h7v18H8M28 9h-7v18h7M10 18h16" stroke="#9ff4d7" stroke-width="3" fill="none"/></svg>镜序<small>JINGXU</small><span class="thin"></span><span class="small">制作预检</span></div>
+<div class="security">离线试算 · 不会开机</div>
+</header>
+<div class="intro bar"><div><div class="eyebrow" id="revision"></div><h1 id="title"></h1><p class="muted" id="summary"></p></div>
+<div class="right muted"><span>这一页含有镜头描述，仅供项目内部使用。</span><span>所有调整只影响本页试算。</span></div></div>
+<section class="hero">
+<div class="totals">
+<section><label>交付时长</label><b class="lead" id="duration"></b><small id="frames"></small></section>
+<section><label>剪辑片段</label><b id="shots"></b><small id="range"></small></section>
+<section><label>接续镜头</label><b id="continuations"></b><small id="bridges"></small></section>
+<section><label id="rawLabel">模型原始时长</label><b id="raw"></b><small id="trim"></small></section>
+</div><p class="hero-foot" id="assets"></p>
+</section>
+<section class="panel">
+<div class="bar"><h2>逐镜看计划</h2><div class="legend"><span><i class="independent"></i>独立切镜</span><span><i class="continuation"></i>末帧接力</span><span><i class="movement"></i>运动接续</span><span><i class="dependent"></i>返修时需复核</span></div></div>
+<div id="scroll"><div id="rail" aria-label="镜头时间线"></div></div>
+<div class="bar navigator"><div class="tools"><button id="back" aria-label="上一段">←</button><select id="shot" aria-label="选择分段"></select><button id="next" aria-label="下一段">→</button></div><span id="cutTime"></span></div>
+<div class="shotbox">
+<div class="description"><h3 id="headline"></h3><div id="prompt"></div><p id="chain"></p></div>
+<div class="details">
+<div class="row"><span>交付长度</span><b id="edit"></b></div>
+<div class="row"><span>片段处理</span><b id="process"></b></div>
+<div class="row"><span>衔接方式</span><b id="link"></b></div>
+<div class="row"><span>生成方式</span><b id="generation"></b></div>
+</div>
+</div>
+<details id="notes" hidden><summary id="noteHeading"></summary><div id="items"></div></details>
+</section>
+<div id="local" class="panel" hidden>本单包含本地素材，使用本地剪辑流程，不申请云端实例。</div>
+<section id="estimate" class="panel">
+<div class="bar"><h2>分批与用量试算</h2><span id="conditions">计算单元简称 CU。下面是可调整的假设，没有读取账号余额或费率。</span></div>
+<div class="cost">
+<div class="fields">
+<label>每小时消耗 CU<input type="number" id="rate" min=".01" max="10000" step="any"></label>
+<label>生成 10 秒需多少秒<input type="number" id="speed" min="1" max="86400" step="any"></label>
+<label>每段平均尝试次数<input type="number" id="attempts" min="1" max="50" step="any"></label>
+<label>每批准备时间（分钟）<input type="number" id="setup" min="0" max="1440" step="any"></label>
+<label>每批最长时间（分钟）<input type="number" id="minutes" min="3" max="1440" step="1"></label>
+<label>每批最多 CU（选填）<input type="number" id="cap" min=".1" max="10000" placeholder="不另设 CU 上限" step="any"></label>
+<label>每批最多新片段（选填）<input type="number" id="limit" min="1" max="450" step="1" placeholder="按可用时间分"></label>
+<div class="helper full" id="hints"></div>
+</div>
+<div class="results" aria-live="polite">
+<div class="figures"><div><label>估算用量 CU</label><b id="units"></b></div><div><label>总工时（小时）</label><b id="hours"></b></div><div><label>分批次数</label><b id="runs"></b></div></div>
+<p id="note"></p>
+<div class="table" id="batches"><table><thead><tr><th>批次</th><th>首段至末段</th><th>段数</th><th>分钟</th><th>CU</th></tr></thead><tbody id="rows"></tbody></table></div>
+<div class="actions flex"><button id="report" class="main">生成给 Agent 的说明</button><button id="reset">恢复原试算</button></div>
+<textarea id="summaryText" aria-label="给 Agent 的说明，仅供复制" readonly hidden></textarea>
+</div>
+</div>
+</section>
+<footer><span id="footer"></span><span>估算不包含画质审核和返工等待，不代表账单或授权。</span></footer>
+</main>
+<script id="planData" type="application/json">/*JX_PLAN*/</script>
+<script>
+"use strict";
+/* START_FORECAST */
+function forecastForPage(data,config){
+ const {rate,speed,minutes,setup,cap,limit,attempts,profiles}=config;
+ const rows=[],jobs=data.shots,upper=Math.min(minutes*60,cap===null?Infinity:.95*cap*3600/rate);
+ const reserve=data.forecast.assumptions.reserve_seconds_per_batch,room=upper-setup*60-reserve;
+ const times=jobs.map(s=>s.raw_frames*(profiles[s.profile]?.seconds_per_10s??speed)*attempts/(data.fps*10));
+ const blocked=times.findIndex(number=>number>room+1e-9);
+ if(blocked>=0){
+   const needed=Math.max(...times)+setup*60+reserve;
+   return {status:"insufficient_scenario",blocked:jobs[blocked].id,minTime:Math.ceil(needed/60),minCU:Math.ceil(needed*rate/36/.95)/100};
+ }
+ let first=0,active=0;
+ function close(stop){
+   const work=active+setup*60;
+   rows.push({start:jobs[first].id,end:jobs[stop-1].id,count:stop-first,minutes:work/60,cu:work*rate/3600});
+ }
+ times.forEach((length,i)=>{
+   if(active&&(active+length>room+1e-9||(limit&&i-first>=limit))){close(i);active=0;first=i}
+   active+=length;
+ });
+ close(jobs.length);
+ const total=times.reduce((a,b)=>a+b,0)+setup*60*rows.length;
+ return {status:"scenario",rows,hours:total/3600,units:total*rate/3600,withReserve:(total+reserve*rows.length)*rate/3600};
+}
+/* END_FORECAST */
+const el=id=>document.getElementById(id),put=(id,text)=>{el(id).textContent=String(text)};
+const node=(tag,text="")=>{const n=document.createElement(tag);n.textContent=text;return n};
+const data=JSON.parse(el("planData").textContent),shots=data.shots,fps=data.fps,defaultScenario=data.forecast.assumptions;
+const pad=i=>String(i).padStart(2,"0"),fmt=v=>Number(v.toFixed(3)).toString();
+function clock(frames){
+ const t=Math.floor(frames/fps),rest=frames%fps;
+ return pad(Math.floor(t/60))+":"+pad(t%60)+(rest?" + "+rest+" 帧":"");
+}
+const rawFrames=shots.reduce((n,s)=>n+(s.mode==="clip"?0:s.raw_frames),0);
+const guide=shots.filter(s=>s.parent),moves=guide.filter(s=>s.join==="motion");
+const lengths=shots.map(s=>s.frames/fps);
+const span=Math.min(...lengths)===Math.max(...lengths)?"每段 "+fmt(lengths[0])+" 秒":fmt(Math.min(...lengths))+" 至 "+fmt(Math.max(...lengths))+" 秒 / 段";
+document.title=data.title+" · 镜序计划";
+put("title",data.title);put("revision","PLAN  /  "+data.revision);
+put("summary",data.format.join(" × ")+"　·　"+fps+" 帧/秒　·　"+data.subtitle_count+" 条字幕");
+put("duration",clock(data.frames));put("frames",data.frames.toLocaleString("zh-CN")+" 帧");
+put("shots",shots.length);put("range",span);put("continuations",guide.length);
+put("bridges",moves.length+" 段运动 · "+(guide.length-moves.length)+" 段末帧");
+put("raw",fmt(rawFrames/fps)+" s");put("trim",Math.max(0,rawFrames-data.frames)+" 帧余量与重叠");
+put("footer","镜序 "+data.tool+"　/　离线制作预检");
+if(data.local){
+ el("estimate").hidden=true;el("local").hidden=false;put("rawLabel","执行位置");put("raw","本机");
+ put("trim","不提交生成任务");put("assets","按已有素材剪辑，保留原件。交付统一为 24 帧/秒和 48 kHz 立体声。");
+}else{
+ put("assets","模型素材 "+data.file_count+" 份，共 "+(data.reference_bytes/1048576).toFixed(2)+" MiB。全片涉及的模型文件约 "+(data.weights/1e9).toFixed(2)+" GB，按需只在云端准备，文件大小与显存占用不同。");
+}
+const labels={text:"文字生成",keyframes:"画面引导",reference:"多模态参考",clip:"剪辑已拍素材"};
+function classFor(s){return s.join==="motion"?"movement":s.parent?"continuation":"independent"}
+const parts=[];
+let selected=0;
+if(shots.length>16)el("rail").classList.add("dense");
+shots.forEach((s,i)=>{
+ const button=node("button");
+ button.style.flexGrow=String(s.frames);button.type="button";
+ button.title=s.id+"　"+clock(s.start)+" 至 "+clock(s.start+s.frames);
+ button.setAttribute("aria-label",button.title);
+ button.append(node("span",pad(i+1)),node("small",fmt(s.frames/fps)+"s"));
+ button.onclick=()=>choose(i);
+ parts.push(button);el("rail").append(button);
+ const option=node("option",pad(i+1)+"   "+s.id);option.value=String(i);el("shot").append(option);
+});
+function choose(i){
+ selected=Math.max(0,Math.min(i,shots.length-1));
+ const s=shots[selected],affected=[];
+ const affectedIds=new Set([s.id]);
+ for(const item of shots){
+   if(item.parent&&affectedIds.has(item.parent)){affected.push(item.id);affectedIds.add(item.id)}
+ }
+ parts.forEach((p,j)=>{
+   p.className=(j!==selected&&affectedIds.has(shots[j].id)?"dependent":classFor(shots[j]))+(selected===j?" current":"");
+   p.setAttribute("aria-pressed",String(selected===j));
+ });
+ const box=el("scroll"),target=parts[selected],r=target.getBoundingClientRect(),v=box.getBoundingClientRect();
+ if(r.right>v.right-4||r.left<v.left+4)box.scrollLeft+=r.left-v.left-box.clientWidth*.5+r.width*.5;
+ el("shot").value=String(selected);el("back").disabled=selected===0;el("next").disabled=selected===shots.length-1;
+ put("cutTime",clock(s.start)+"  →  "+clock(s.start+s.frames));
+ put("headline",s.id+"　·　"+labels[s.mode]);put("prompt",s.prompt);
+ let effect=affected.length?"这段返修时还需复核 "+affected.length+" 段，至 "+affected.at(-1)+" 为止。":"这段返修不直接牵动后续接续镜头。";
+ if(data.local)effect="保持时长不变时，可以只替换这段的素材，沿用其他片段和字幕。";
+ put("chain",effect);put("edit",fmt(s.frames/fps)+" 秒 · "+s.frames+" 帧");
+ const trim=s.retimed?"保留尾帧并适配时长":"头尾裁去 "+(s.trim_in+s.trim_out)+" 帧";
+ put("process",s.mode==="clip"?"取对应时段，统一格式":s.raw_frames+" 帧，"+trim);
+ put("link",s.join==="motion"?"前段末尾 "+s.guide_frames+" 帧"+(s.guide_sound?"和同期声":"，仅画面"):s.parent?"前段最后 1 帧":s.reset?"独立切镜，重新定锚":"独立切镜");
+ put("generation",s.mode==="clip"?"本机剪辑":labels[s.mode]+(s.reference_count?" · "+s.reference_count+" 份素材":""));
+}
+el("shot").onchange=event=>choose(Number(event.target.value));
+el("back").onclick=()=>choose(selected-1);el("next").onclick=()=>choose(selected+1);choose(0);
+if(data.notices.length){
+ el("notes").hidden=false;put("noteHeading","有 "+data.notices.length+" 条制作提示，点此展开");
+ data.notices.forEach(t=>el("items").append(node("p",t)));
+}
+const fields={rate:"rate",speed:"fallback_sec_per_ten",attempts:"attempts",setup:"setup_minutes_per_batch",
+              cap:"max_cu",minutes:"minutes",limit:"limit"};
+let explanation="";
+function readSettings(){
+ const config={profiles:defaultScenario.profiles||{}};
+ for(const id of Object.keys(fields)){
+   const input=el(id);
+   if(input.value===""&&(id==="cap"||id==="limit")&&!input.validity.badInput){config[id]=null;continue}
+   if(input.value===""||!input.validity.valid||!Number.isFinite(Number(input.value)))return null;
+   config[id]=Number(input.value);
+ }
+ return config;
+}
+function update(){
+ const values=readSettings(),result=values?forecastForPage(data,values):null;
+ const good=result&&result.status==="scenario";
+ el("summaryText").hidden=true;
+ el("rows").replaceChildren();el("note").classList.toggle("blocked",!good);el("batches").hidden=!good;
+ el("report").disabled=!good;
+ put("units",good?result.units.toFixed(2):"—");put("hours",good?result.hours.toFixed(2):"—");put("runs",good?result.rows.length:"—");
+ if(!result){put("note","请补齐必填项，并核对输入范围。时间和段数要填整数。");return}
+ if(!good){
+   put("note",result.blocked+" 按当前假设放不进单批。要容纳最长的一段，约需 "+result.minTime+" 分钟和 "+result.minCU.toFixed(2)+" CU。可先缩短试片，本页不会更改预算。");return;
+ }
+ const setup=result.rows.length*values.setup;
+ put("note","预计准备环境共 "+fmt(setup)+" 分钟。若每批都用完预留时间，合计约 "+result.withReserve.toFixed(2)+" CU。批次按完整镜头分组。");
+ const rows=el("rows");
+ result.rows.forEach((b,i)=>{
+   const row=node("tr");
+   for(const text of [pad(i+1),b.start===b.end?b.start:b.start+" 至 "+b.end,b.count,b.minutes.toFixed(1),b.cu.toFixed(2)])row.append(node("td",String(text)));
+   rows.append(row);
+ });
+ const extras=values.cap!==null?"每批最多 "+values.cap+" CU。":"未设置每批 CU 限额。";
+ explanation="请仅复核镜序计划 "+data.revision+"，暂不联网或执行。按每小时 "+values.rate+" CU、生成 10 秒耗时 "+values.speed+" 秒、每段平均 "+values.attempts+" 次、每批准备 "+values.setup+" 分钟、每批最长 "+values.minutes+" 分钟试算。"+extras+(values.limit!==null?"每批最多 "+values.limit+" 段。":"")+(data.forecast.calibrated_shots?"保留原有测速资料。":"")+"预计 "+result.rows.length+" 批，共 "+result.units.toFixed(2)+" CU。";
+}
+function reset(){
+ for(const [id,key] of Object.entries(fields))el(id).value=defaultScenario[key]??"";
+ update();
+}
+if(!data.local){
+ const calibrated=data.forecast.calibrated_shots||0;
+ put("hints","每批另留 "+defaultScenario.reserve_seconds_per_batch+" 秒收尾。设置 CU 上限时再预留 5% 的额度。"+(calibrated?"有 "+calibrated+" 段使用匹配测速，输入速度只用于其余片段。":"生成速度为演示假设，可按实际试片修改。")+" 计费速率、开机与回传时间都可能变化。");
+ for(const id of Object.keys(fields))el(id).oninput=update;
+ el("reset").onclick=reset;
+ el("report").onclick=()=>{const box=el("summaryText");box.hidden=false;box.value=explanation;box.focus();box.select()};
+ reset();
+}
+</script>
+</body>
+</html>
